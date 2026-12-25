@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.catchu.app.core.session.AuthState
 import com.catchu.app.core.session.SessionRepository
+import com.catchu.app.feature.auth.social.ProviderSignOut
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -21,7 +22,10 @@ private val READ_RETRY_DELAY = 1.seconds
 
 /** Lives as long as the activity and tells [CatchUApp] when the user signs in or out. */
 @HiltViewModel
-class SessionViewModel @Inject constructor(private val sessionRepository: SessionRepository) : ViewModel() {
+class SessionViewModel @Inject constructor(
+    private val sessionRepository: SessionRepository,
+    private val providerSignOut: ProviderSignOut
+) : ViewModel() {
     /** Null until the stored session has been read. */
     val authState: StateFlow<AuthState?> = sessionRepository.authState
         .retryWhen { cause, _ ->
@@ -35,6 +39,7 @@ class SessionViewModel @Inject constructor(private val sessionRepository: Sessio
         viewModelScope.launch {
             try {
                 sessionRepository.signOut()
+                providerSignOut.signOut()
             } catch (e: IOException) {
                 // The user is still signed in and still sees the button, so they can try again.
                 Log.e(TAG, "Could not delete the session", e)

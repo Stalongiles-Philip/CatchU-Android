@@ -9,11 +9,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object AuthGraph
 
+@Serializable data object SignInRoute
+
 @Serializable data object PhoneRoute
 
 @Serializable data class OtpRoute(val phoneNumber: String)
-
-@Serializable data object SocialSignInRoute
 
 @Serializable data object OnboardingGraph
 

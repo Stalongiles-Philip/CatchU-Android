@@ -26,6 +26,7 @@ Build types are `debug` and `release`, so the variants are `mockDebug`, `mockRel
 ./gradlew ktlintCheck detekt        # style and static analysis
 ./gradlew ktlintFormat              # auto-fix style issues
 ./gradlew lintMockDebug             # Android Lint
+./gradlew :app:signingKeys          # package names, SHA-1 and Facebook key hashes for sign-in setup
 ```
 
 Run `./gradlew ktlintCheck detekt lintMockDebug testMockDebugUnitTest` before opening a PR. CI (`.github/workflows/ci.yml`) runs the same checks and builds both flavors.
@@ -68,7 +69,8 @@ Finishing onboarding clears Onboarding, and signing in or out clears everything,
 
 `SessionRepository.authState` is the single source of truth for who is signed in. Screens do not navigate after sign-in or sign-out; they call `signIn()` or `signOut()`, and `CatchUApp` moves the user to the right graph.
 
-- **Launch:** Splash reads the stored session and opens Auth, Onboarding or Main. It makes no API call, so the app opens offline.
+- **Launch:** the system splash (`Theme.CatchU.Starting`) shows the logo until the first frame, then the Compose splash reads the stored session and opens Auth, Onboarding or Main. It makes no API call, so the app opens offline, and it keeps the artwork on screen for one second.
+- **Sign-in:** one screen offers Google, Facebook and phone. Sign-out also clears the Google and Facebook account (`ProviderSignOut`).
 - **Storage:** the tokens, user id and onboarding flag are one DataStore file, encrypted with a key that never leaves the Android Keystore. If the file cannot be decrypted, the user is signed out.
 - **Requests:** `AuthInterceptor` adds the bearer token to every `CatchUApi` function that is not marked `@Unauthenticated` (`security: []` in the spec; the contract test compares them).
 - **Expiry:** on a 401, `TokenAuthenticator` refreshes the tokens and repeats the request. Requests that fail together share one refresh, because the server ends the session if a refresh token is used twice. If the refresh token is rejected, the user is signed out; if the server is unreachable, they are not.
@@ -85,11 +87,11 @@ Only `prod` uses the interceptor and authenticator, because `mock` makes no HTTP
 
 | To try in `mock` | Use |
 |---|---|
-| Existing, onboarded account | `+919876543210`, Google or Facebook |
+| Existing, onboarded account | `+919876543210`, or any Google or Facebook account |
 | New account that needs onboarding | any other valid number, such as `+14155550123` |
 | OTP | `123456` (anything else is rejected) |
 
-The sign-in buttons are placeholders that use the OTP above, or a made-up Google or Facebook token, so they only work in `mock`. Days 5–7 replace them.
+Google and Facebook sign-in are real, but need keys in `local.properties` first: see [docs/setup/social-sign-in.md](docs/setup/social-sign-in.md). Without them the buttons say sign-in isn't set up. The fake backend accepts any token. Phone sign-in is still a placeholder that sends the OTP above, so it only works in `mock` until Day 5.
 
 ## Code style
 

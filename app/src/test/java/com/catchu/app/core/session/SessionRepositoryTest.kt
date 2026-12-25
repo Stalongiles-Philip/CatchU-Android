@@ -8,8 +8,8 @@ import com.catchu.app.core.network.model.RefreshTokenRequest
 import com.catchu.app.core.network.model.TokenPair
 import com.catchu.app.core.network.model.User
 import com.catchu.app.testing.InMemoryDataStore
+import com.catchu.app.testing.unusedApi
 import java.io.IOException
-import java.lang.reflect.Proxy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -97,8 +97,3 @@ class SessionRepositoryTest {
         override suspend fun logout(request: RefreshTokenRequest) = onLogout(request)
     }
 }
-
-private fun unusedApi(): CatchUApi =
-    Proxy.newProxyInstance(CatchUApi::class.java.classLoader, arrayOf(CatchUApi::class.java)) { _, method, _ ->
-        error("Unexpected call to ${method.name}")
-    } as CatchUApi

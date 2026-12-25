@@ -1,5 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFAE3A1F</color>
     <!-- Window background shown before Compose draws: matches the theme surface (Neutral98 / Neutral6). -->
-    <color name="window_background">#FFFFF8F6</color>
+    <color name="window_background">#FFF7F9FF</color>
+    <!-- System splash screen (Android 12+): the top of the splash artwork, so the hand-over is seamless. -->
+    <color name="splash_background">#FF120068</color>
 </resources>

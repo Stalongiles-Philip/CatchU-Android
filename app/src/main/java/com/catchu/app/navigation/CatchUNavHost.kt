@@ -12,7 +12,7 @@ import androidx.navigation.toRoute
 import com.catchu.app.BuildInfo
 import com.catchu.app.feature.auth.OtpScreen
 import com.catchu.app.feature.auth.PhoneScreen
-import com.catchu.app.feature.auth.SocialSignInScreen
+import com.catchu.app.feature.auth.SignInScreen
 import com.catchu.app.feature.friends.FriendsScreen
 import com.catchu.app.feature.meetings.MeetingsScreen
 import com.catchu.app.feature.onboarding.OnboardingScreen
@@ -46,11 +46,14 @@ fun CatchUNavHost(navController: NavHostController, onSignOut: () -> Unit, modif
 }
 
 private fun NavGraphBuilder.authGraph(navController: NavHostController) {
-    navigation<AuthGraph>(startDestination = PhoneRoute) {
+    navigation<AuthGraph>(startDestination = SignInRoute) {
+        composable<SignInRoute> {
+            SignInScreen(onContinueWithPhone = { navController.navigate(PhoneRoute) })
+        }
         composable<PhoneRoute> {
             PhoneScreen(
                 onSendCode = { phoneNumber -> navController.navigate(OtpRoute(phoneNumber)) },
-                onOtherSignInOptions = { navController.navigate(SocialSignInRoute) }
+                onNavigateBack = navController::navigateUp
             )
         }
         composable<OtpRoute> { backStackEntry ->
@@ -59,9 +62,6 @@ private fun NavGraphBuilder.authGraph(navController: NavHostController) {
                 phoneNumber = route.phoneNumber,
                 onNavigateBack = navController::navigateUp
             )
-        }
-        composable<SocialSignInRoute> {
-            SocialSignInScreen(onNavigateBack = navController::navigateUp)
         }
     }
 }

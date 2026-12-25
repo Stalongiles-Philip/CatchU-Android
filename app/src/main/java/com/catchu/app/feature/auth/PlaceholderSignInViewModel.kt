@@ -5,8 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.catchu.app.core.network.CatchUApi
 import com.catchu.app.core.network.NetworkResult
 import com.catchu.app.core.network.model.AuthSession
-import com.catchu.app.core.network.model.FacebookSignInRequest
-import com.catchu.app.core.network.model.GoogleSignInRequest
 import com.catchu.app.core.network.model.OtpRequest
 import com.catchu.app.core.network.model.VerifyOtpRequest
 import com.catchu.app.core.session.SessionRepository
@@ -20,11 +18,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 private const val FAKE_OTP = "123456"
-private const val FAKE_TOKEN = "placeholder"
 
 /**
- * Stand-in for the real sign-in: phone on Day 5, Google on Day 6, Facebook on Day 7. It sends made-up
- * credentials, which only the fake backend of the `mock` flavor accepts.
+ * Stand-in for phone sign-in until Day 5. It sends a made-up code, which only the fake backend of the
+ * `mock` flavor accepts. Google and Facebook are real: see [SignInViewModel].
  *
  * There is nothing to do on success: the app leaves the sign-in screens when the session is saved.
  */
@@ -42,10 +39,6 @@ class PlaceholderSignInViewModel @Inject constructor(
         api.requestOtp(OtpRequest(phoneNumber))
         api.verifyOtp(VerifyOtpRequest(phoneNumber, FAKE_OTP))
     }
-
-    fun signInWithGoogle() = signIn { api.signInWithGoogle(GoogleSignInRequest(FAKE_TOKEN)) }
-
-    fun signInWithFacebook() = signIn { api.signInWithFacebook(FacebookSignInRequest(FAKE_TOKEN)) }
 
     private fun signIn(request: suspend () -> NetworkResult<AuthSession>) {
         if (signIn?.isActive == true) return

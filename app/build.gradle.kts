@@ -1,3 +1,9 @@
+import java.io.File
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,6 +13,19 @@ plugins {
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
 }
+
+// Sign-in keys come from local.properties, which is not in git. A blank key switches that sign-in option off.
+// docs/setup/social-sign-in.md explains where each one comes from.
+val localProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
+        ?.let { load(it.reader()) }
+}
+
+fun signInKey(name: String): String = (localProperties.getProperty("catchu.$name") ?: "").trim()
+
+val googleWebClientId = signInKey("googleWebClientId")
+val facebookAppId = signInKey("facebookAppId")
+val facebookClientToken = signInKey("facebookClientToken")
 
 android {
     namespace = "com.catchu.app"
@@ -21,6 +40,18 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+        buildConfigField(
+            "boolean",
+            "FACEBOOK_CONFIGURED",
+            (facebookAppId.isNotEmpty() && facebookClientToken.isNotEmpty()).toString()
+        )
+        // The Facebook SDK reads these from the manifest. A number placed there directly would become an Int.
+        resValue("string", "facebook_app_id", facebookAppId)
+        resValue("string", "facebook_client_token", facebookClientToken)
+        manifestPlaceholders["facebookLoginScheme"] =
+            if (facebookAppId.isEmpty()) "fb-not-configured" else "fb$facebookAppId"
     }
 
     // Which backend the app talks to. `mock` = in-memory fake (Days 1-38), `prod` = real server (Day 39+).
@@ -60,6 +91,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     lint {
@@ -79,6 +111,7 @@ detekt {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -94,6 +127,11 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+    implementation(libs.facebook.login)
 
     implementation(libs.androidx.datastore)
     implementation(libs.androidx.datastore.tink)
@@ -115,4 +153,71 @@ dependencies {
 // OpenApiContractTest reads the spec, so editing the spec must re-run the tests.
 tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("docs/api/openapi.yaml")).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// ./gradlew :app:signingKeys prints what Google Cloud and Meta ask for, for every build variant.
+val signingKeys = tasks.register<SigningKeysTask>("signingKeys") {
+    group = "help"
+    description = "Prints package names and signing certificate fingerprints for Google and Facebook sign-in."
+    googleConfigured.set(googleWebClientId.isNotEmpty())
+    facebookConfigured.set(facebookAppId.isNotEmpty() && facebookClientToken.isNotEmpty())
+}
+
+androidComponents.onVariants { variant ->
+    val signing = android.buildTypes.getByName(variant.buildType.orEmpty()).signingConfig
+    val keystore = signing?.storeFile?.let { file ->
+        listOf(file.path, signing.keyAlias, signing.storePassword).joinToString("|")
+    }
+    signingKeys.configure {
+        variants.add(listOf(variant.name, variant.applicationId.get(), keystore.orEmpty()).joinToString("|"))
+    }
+}
+
+/** Reads each variant's signing certificate. Prints instead of failing, so it also helps on a fresh machine. */
+abstract class SigningKeysTask : DefaultTask() {
+    /** name|applicationId|keystorePath|alias|storePassword, with an empty keystore when the variant is unsigned. */
+    @get:Input
+    abstract val variants: ListProperty<String>
+
+    @get:Input
+    abstract val googleConfigured: Property<Boolean>
+
+    @get:Input
+    abstract val facebookConfigured: Property<Boolean>
+
+    @TaskAction
+    fun print() {
+        val lines =
+            mutableListOf("", "Register these in Google Cloud (Android OAuth clients) and in Meta for Developers.")
+        lines += ""
+        variants.get().sorted().forEach { entry ->
+            val (name, applicationId, path, alias, password) = (entry.split("|") + List(5) { "" }).take(5)
+            lines += "$name  ($applicationId)"
+            lines += when {
+                path.isEmpty() -> listOf("  not signed yet: release signing is added on Day 20")
+                !File(path).exists() -> listOf("  $path does not exist yet: build a debug APK once, then try again")
+                else -> fingerprints(File(path), alias, password)
+            }
+            lines += ""
+        }
+        lines += "Google web client ID in local.properties: " + if (googleConfigured.get()) "set" else "MISSING"
+        lines += "Facebook app ID and client token in local.properties: " +
+            if (facebookConfigured.get()) "set" else "MISSING"
+        lines += "Facebook class name: com.catchu.app.MainActivity"
+        lines += "Release builds from Google Play are re-signed: also add the SHA-1 from Play Console > App integrity."
+        logger.lifecycle(lines.joinToString("\n"))
+    }
+
+    private fun fingerprints(file: File, alias: String, password: String): List<String> {
+        val certificate = KeyStore.getInstance(file, password.toCharArray()).getCertificate(alias)
+            ?: return listOf("  no key named $alias in $file")
+        fun digest(algorithm: String) = MessageDigest.getInstance(algorithm).digest(certificate.encoded)
+        fun hex(bytes: ByteArray) = bytes.joinToString(":") { "%02X".format(it) }
+        return listOf(
+            "  keystore           $file ($alias)",
+            "  SHA-1              ${hex(digest("SHA-1"))}",
+            "  SHA-256            ${hex(digest("SHA-256"))}",
+            "  Facebook key hash  ${Base64.getEncoder().encodeToString(digest("SHA-1"))}"
+        )
+    }
 }

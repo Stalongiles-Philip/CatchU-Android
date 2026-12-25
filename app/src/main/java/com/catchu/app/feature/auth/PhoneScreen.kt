@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,13 +32,13 @@ import com.catchu.app.core.designsystem.theme.CatchUTheme
  * [PhoneContent] only displays it. Day 5 moves this state into a ViewModel with validation.
  */
 @Composable
-fun PhoneScreen(onSendCode: (phoneNumber: String) -> Unit, onOtherSignInOptions: () -> Unit) {
+fun PhoneScreen(onSendCode: (phoneNumber: String) -> Unit, onNavigateBack: () -> Unit) {
     var phoneNumber by rememberSaveable { mutableStateOf("") }
     PhoneContent(
         phoneNumber = phoneNumber,
         onPhoneNumberChange = { phoneNumber = it },
         onSendCode = { onSendCode(phoneNumber.trim()) },
-        onOtherSignInOptions = onOtherSignInOptions
+        onNavigateBack = onNavigateBack
     )
 }
 
@@ -48,12 +47,14 @@ fun PhoneContent(
     phoneNumber: String,
     onPhoneNumberChange: (String) -> Unit,
     onSendCode: () -> Unit,
-    onOtherSignInOptions: () -> Unit,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier,
-        topBar = { CatchUTopAppBar(title = stringResource(R.string.auth_phone_title)) }
+        topBar = {
+            CatchUTopAppBar(title = stringResource(R.string.auth_phone_title), onNavigateBack = onNavigateBack)
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
@@ -84,9 +85,6 @@ fun PhoneContent(
             ) {
                 Text(text = stringResource(R.string.auth_phone_send_code))
             }
-            TextButton(onClick = onOtherSignInOptions) {
-                Text(text = stringResource(R.string.auth_phone_other_options))
-            }
         }
     }
 }
@@ -95,7 +93,6 @@ fun PhoneContent(
 @Composable
 private fun PhoneContentPreview() {
     CatchUTheme {
-        PhoneContent(phoneNumber = "+91 98765 43210", onPhoneNumberChange = {
-        }, onSendCode = {}, onOtherSignInOptions = {})
+        PhoneContent(phoneNumber = "+91 98765 43210", onPhoneNumberChange = {}, onSendCode = {}, onNavigateBack = {})
     }
 }
