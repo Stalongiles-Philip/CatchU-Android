@@ -82,7 +82,7 @@ Only `prod` uses the interceptor and authenticator, because `mock` makes no HTTP
 [docs/api/openapi.yaml](docs/api/openapi.yaml) is the contract with the backend and the source of truth. To change the API, edit the spec first, then `CatchUApi` and `core/network/model`. `OpenApiContractTest` fails until they match.
 
 - **Results:** every `CatchUApi` function returns a `NetworkResult`: `Success`, `HttpError` (with the RFC 7807 problem), `NetworkError` (offline, timeout) or `UnexpectedError` (unreadable answer). Nothing is thrown.
-- **`prod`:** Retrofit, calling `BASE_URL` (`http://10.0.2.2:8080/`, the development machine as seen from the emulator, until Day 39).
+- **`prod`:** Retrofit, calling `BASE_URL`: the hosted backend at `https://catchu-backend.onrender.com/`. To use another server, set `catchu.baseUrl` in `local.properties` (it must end with `/`). A backend on this machine is `http://10.0.2.2:8080/` from the emulator, but Android blocks plain HTTP by default, so that also needs a network security config that allows it.
 - **`mock`:** `FakeCatchUApi`, in memory, with a 400 ms delay. It enforces the contract's rules, and its state resets when the app restarts.
 
 | To try in `mock` | Use |
