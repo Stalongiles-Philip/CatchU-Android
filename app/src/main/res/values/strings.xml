@@ -46,4 +46,19 @@
     <string name="profile_heading">Your account</string>
     <string name="profile_description">Edit your profile, linked accounts and sync settings.</string>
     <string name="profile_sign_out">Sign out</string>
+    <string name="profile_delete_account">Delete account</string>
+
+    <string name="delete_account_title">Delete account</string>
+    <string name="delete_account_heading">Delete your CatchU account?</string>
+    <string name="delete_account_description">This permanently deletes your profile, your sign-in links to Google and Facebook, your friend connections and your sessions on every device.</string>
+    <string name="delete_account_meetings_note">Meetings you organised may be deleted, or kept without your name. Backups are removed within 30 days.</string>
+    <string name="delete_account_irreversible">This can\'t be undone.</string>
+    <string name="delete_account_action">Delete my account</string>
+    <string name="delete_account_confirm_title">Delete account for good?</string>
+    <string name="delete_account_confirm_message">Your account and data will be deleted and you\'ll be signed out. This can\'t be undone.</string>
+    <string name="delete_account_confirm_action">Delete</string>
+    <string name="delete_account_cancel">Cancel</string>
+    <string name="delete_account_deleting">Deleting your account…</string>
+    <string name="delete_account_error">Couldn\'t delete your account. Please try again.</string>
+    <string name="delete_account_offline">You\'re offline. Check your connection and try again.</string>
 </resources>

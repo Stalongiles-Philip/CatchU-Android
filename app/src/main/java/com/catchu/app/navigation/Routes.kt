@@ -26,3 +26,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object MeetingsRoute
 
 @Serializable data object ProfileRoute
+
+@Serializable data object DeleteAccountRoute

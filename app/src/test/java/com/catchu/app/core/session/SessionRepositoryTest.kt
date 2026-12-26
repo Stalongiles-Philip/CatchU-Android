@@ -61,6 +61,38 @@ class SessionRepositoryTest {
     }
 
     @Test
+    fun `deleting the account ends the session without calling logout`() = runTest {
+        val store = InMemoryDataStore<Session?>(stored)
+        var deleted = 0
+        val api = object : CatchUApi by unusedApi() {
+            override suspend fun deleteMe(): NetworkResult<Unit> {
+                deleted++
+                return NetworkResult.Success(Unit)
+            }
+        }
+
+        val result = DefaultSessionRepository(store, api).deleteAccount()
+
+        assertEquals(NetworkResult.Success(Unit), result)
+        assertEquals(1, deleted)
+        assertNull(store.value)
+    }
+
+    @Test
+    fun `a failed account deletion keeps the session`() = runTest {
+        val store = InMemoryDataStore<Session?>(stored)
+        val failure = NetworkResult.NetworkError(IOException("offline"))
+        val api = object : CatchUApi by unusedApi() {
+            override suspend fun deleteMe(): NetworkResult<Unit> = failure
+        }
+
+        val result = DefaultSessionRepository(store, api).deleteAccount()
+
+        assertEquals(failure, result)
+        assertEquals(stored, store.value)
+    }
+
+    @Test
     fun `sign-out works offline`() = runTest {
         val store = InMemoryDataStore<Session?>(stored)
 
