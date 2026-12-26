@@ -42,7 +42,8 @@ fun CatchUApp(
     val currentDestination = backStackEntry?.destination
     val redirect = authState?.redirectFrom(currentDestination)
     LaunchedEffect(redirect) { redirect?.let(navController::navigateClearingBackStack) }
-    val showBottomBar = currentDestination.isInGraph(MainGraph::class)
+    val showBottomBar = currentDestination.isInGraph(MainGraph::class) &&
+        currentDestination?.hasRoute(DeleteAccountRoute::class) != true
 
     Scaffold(
         modifier = modifier,
