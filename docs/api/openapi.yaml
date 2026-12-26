@@ -1,0 +1,1106 @@
+openapi: 3.0.3
+info:
+  title: CatchU API
+  version: 1.0.0
+  description: |
+    Contract between the CatchU Android app and the CatchU backend. This file is the source of truth:
+    change it first, then the code on both sides.
+
+    Conventions
+    - Every endpoint needs a bearer access token unless it declares `security: []`.
+    - Optional fields are left out when they have no value. The API never sends explicit nulls.
+    - Timestamps are ISO-8601 in UTC, for example `2026-12-14T13:30:00Z`.
+    - Lists that can grow use cursor paging: pass `nextCursor` back as `cursor`. No `nextCursor` means the last page.
+      Cursors are opaque; clients must not parse them.
+    - Errors use RFC 7807 (`application/problem+json`). Clients branch on `code`, never on `title` or `detail`.
+servers:
+  - url: http://localhost:8080
+    description: Local backend
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Sign-in, token refresh and sign-out
+  - name: Me
+    description: The signed-in user's profile, linked identities, consents and devices
+  - name: Cities
+    description: City search
+  - name: Contacts
+    description: Friend discovery from phone contacts, Google and Facebook
+  - name: Friends
+    description: People the user is connected to
+  - name: Meetings
+    description: Meetings, RSVPs and time proposals
+  - name: Notifications
+    description: In-app notification inbox
+
+paths:
+  /v1/auth/otp/request:
+    post:
+      operationId: requestOtp
+      tags: [Auth]
+      summary: Send a 6-digit sign-in code by SMS
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpRequest' }
+      responses:
+        '202':
+          description: Code sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpChallenge' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /v1/auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      tags: [Auth]
+      summary: Exchange a sign-in code for a session
+      description: |
+        Creates the account on first sign-in. A code is valid for 5 minutes and 5 attempts.
+        Codes: `OTP_INVALID` (400), `OTP_EXPIRED` (400), `OTP_ATTEMPTS_EXCEEDED` (429).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyOtpRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /v1/auth/google:
+    post:
+      operationId: signInWithGoogle
+      tags: [Auth]
+      summary: Sign in with a Google ID token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoogleSignInRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/auth/facebook:
+    post:
+      operationId: signInWithFacebook
+      tags: [Auth]
+      summary: Sign in with a Facebook access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FacebookSignInRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/auth/refresh:
+    post:
+      operationId: refreshTokens
+      tags: [Auth]
+      summary: Exchange a refresh token for a new token pair
+      description: |
+        Refresh tokens are single-use. Reusing one revokes every token descended from the same sign-in,
+        and the user has to sign in again.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '200':
+          description: New token pair
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [Auth]
+      summary: Sign out of this session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/auth/logout-all:
+    post:
+      operationId: logoutAll
+      tags: [Auth]
+      summary: Sign out of every device
+      responses:
+        '204': { description: Signed out everywhere }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me:
+    get:
+      operationId: getMe
+      tags: [Me]
+      summary: Get the signed-in user
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      operationId: updateMe
+      tags: [Me]
+      summary: Update the profile
+      description: Fields that are left out stay unchanged. Onboarding is complete once the name and city are set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      operationId: deleteMe
+      tags: [Me]
+      summary: Delete the account
+      description: Signs out every device immediately. Personal data is purged after 30 days.
+      responses:
+        '204': { description: Account deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/me/avatar:
+    post:
+      operationId: createAvatarUpload
+      tags: [Me]
+      summary: Get a presigned URL for uploading an avatar
+      description: |
+        1. Call this endpoint. 2. `PUT` the image to `uploadUrl` with the same `Content-Type` and no bearer token.
+        3. Call `PATCH /v1/me` with `avatarKey`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvatarUploadRequest' }
+      responses:
+        '201':
+          description: Upload URL created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvatarUpload' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/me/identities:
+    post:
+      operationId: linkIdentity
+      tags: [Me]
+      summary: Link a Google or Facebook account
+      description: 'Fails with `IDENTITY_IN_USE` (409) when that account belongs to another CatchU user.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkIdentityRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/me/consents:
+    get:
+      operationId: getConsents
+      tags: [Me]
+      summary: List the sync consent for every source
+      responses:
+        '200':
+          description: One entry per source
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsentList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/me/consents/{source}:
+    parameters:
+      - $ref: '#/components/parameters/Source'
+    put:
+      operationId: updateConsent
+      tags: [Me]
+      summary: Grant or revoke consent for one source
+      description: Revoking deletes everything that was synced from that source.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateConsentRequest' }
+      responses:
+        '200':
+          description: Updated consent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/me/devices:
+    post:
+      operationId: registerDevice
+      tags: [Me]
+      summary: Register this device for push notifications
+      description: Registering the same push token again returns the existing device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterDeviceRequest' }
+      responses:
+        '201':
+          description: Device registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Device' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/me/devices/{deviceId}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    delete:
+      operationId: deleteDevice
+      tags: [Me]
+      summary: Stop push notifications for a device
+      responses:
+        '204': { description: Device removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/cities:
+    get:
+      operationId: searchCities
+      tags: [Cities]
+      summary: Search cities by name prefix
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 80 }
+      responses:
+        '200':
+          description: Up to 20 matches, best first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CityList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/contacts/sync:
+    post:
+      operationId: syncPhoneContacts
+      tags: [Contacts]
+      summary: Upload a batch of hashed phone contacts
+      description: |
+        Numbers are normalised to E.164 and hashed with SHA-256 on the device; raw numbers are never sent.
+        Large address books are sent as several requests of up to 1,000 hashes.
+        Fails with `CONSENT_REQUIRED` (403) without consent for `CONTACTS`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PhoneContactsSyncRequest' }
+      responses:
+        '200':
+          description: Batch processed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhoneContactsSyncResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/contacts/sync/google:
+    post:
+      operationId: syncGoogleContacts
+      tags: [Contacts]
+      summary: Start syncing Google contacts
+      description: 'Runs in the background; poll `GET /v1/contacts/sync/status`. Needs consent for `GOOGLE`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoogleContactsSyncRequest' }
+      responses:
+        '202': { $ref: '#/components/responses/SyncStarted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/contacts/sync/facebook:
+    post:
+      operationId: syncFacebookFriends
+      tags: [Contacts]
+      summary: Start syncing Facebook friends
+      description: |
+        Runs in the background; poll `GET /v1/contacts/sync/status`. Needs consent for `FACEBOOK`.
+        Facebook only returns friends who also use CatchU.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FacebookFriendsSyncRequest' }
+      responses:
+        '202': { $ref: '#/components/responses/SyncStarted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/contacts/sync/status:
+    get:
+      operationId: getSyncStatus
+      tags: [Contacts]
+      summary: Get the sync state of every source
+      responses:
+        '200':
+          description: One entry per source
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceSyncStatusList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/friends:
+    get:
+      operationId: getFriends
+      tags: [Friends]
+      summary: List friends by name
+      description: |
+        Hidden and blocked friends are left out. `scope=city` returns friends in the user's own city,
+        and nothing if the user has not set one.
+      parameters:
+        - name: scope
+          in: query
+          schema:
+            allOf: [{ $ref: '#/components/schemas/FriendScope' }]
+            default: city
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of friends
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FriendPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/friends/{friendId}:
+    parameters:
+      - $ref: '#/components/parameters/FriendId'
+    get:
+      operationId: getFriend
+      tags: [Friends]
+      summary: Get one friend
+      responses:
+        '200':
+          description: The friend
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Friend' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/friends/{friendId}/hide:
+    parameters:
+      - $ref: '#/components/parameters/FriendId'
+    put:
+      operationId: hideFriend
+      tags: [Friends]
+      summary: Hide a friend from the user's own list
+      responses:
+        '204': { description: Hidden }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: unhideFriend
+      tags: [Friends]
+      summary: Show a hidden friend again
+      responses:
+        '204': { description: Visible }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/friends/{friendId}/block:
+    parameters:
+      - $ref: '#/components/parameters/FriendId'
+    put:
+      operationId: blockFriend
+      tags: [Friends]
+      summary: Block a friend
+      description: Works in both directions. Neither person can see or invite the other.
+      responses:
+        '204': { description: Blocked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: unblockFriend
+      tags: [Friends]
+      summary: Unblock a friend
+      responses:
+        '204': { description: Unblocked }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/meetings:
+    get:
+      operationId: getMeetings
+      tags: [Meetings]
+      summary: List meetings the user organises or is invited to
+      description: |
+        `upcoming` is soonest first. `past` is latest first and also contains cancelled and completed meetings.
+      parameters:
+        - name: period
+          in: query
+          schema:
+            allOf: [{ $ref: '#/components/schemas/MeetingPeriod' }]
+            default: upcoming
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of meetings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createMeeting
+      tags: [Meetings]
+      summary: Create a meeting and invite friends
+      description: Everyone in `inviteeIds` must be a friend of the user. Starts as `PROPOSED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMeetingRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Meeting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/meetings/{meetingId}:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    get:
+      operationId: getMeeting
+      tags: [Meetings]
+      summary: Get one meeting
+      responses:
+        '200': { $ref: '#/components/responses/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateMeeting
+      tags: [Meetings]
+      summary: Edit or reschedule a meeting (organizer only)
+      description: |
+        Fields that are left out stay unchanged. Changing `startsAt` resets every invitee's RSVP to `PENDING`,
+        rejects open time proposals and returns the meeting to `PROPOSED`.
+        Send the `version` you last read. If the meeting changed since, the call fails with `VERSION_CONFLICT` (409):
+        reload it and try again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeetingRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Meeting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/meetings/{meetingId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      operationId: cancelMeeting
+      tags: [Meetings]
+      summary: Cancel a meeting (organizer only)
+      responses:
+        '200': { $ref: '#/components/responses/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/meetings/{meetingId}/rsvp:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    put:
+      operationId: updateRsvp
+      tags: [Meetings]
+      summary: Answer an invitation (invitees only)
+      description: The meeting is `CONFIRMED` while at least one invitee has accepted, otherwise `PROPOSED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateRsvpRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Meeting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/meetings/{meetingId}/proposals:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+    post:
+      operationId: proposeTime
+      tags: [Meetings]
+      summary: Propose a different time (invitees only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProposeTimeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Meeting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/meetings/{meetingId}/proposals/{proposalId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - $ref: '#/components/parameters/ProposalId'
+    post:
+      operationId: acceptProposal
+      tags: [Meetings]
+      summary: Accept a proposed time (organizer only)
+      description: |
+        Reschedules the meeting to the proposed time. The proposer counts as accepted, everyone else is asked again,
+        and other open proposals are rejected.
+      responses:
+        '200': { $ref: '#/components/responses/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/meetings/{meetingId}/proposals/{proposalId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/MeetingId'
+      - $ref: '#/components/parameters/ProposalId'
+    post:
+      operationId: rejectProposal
+      tags: [Meetings]
+      summary: Reject a proposed time (organizer only)
+      responses:
+        '200': { $ref: '#/components/responses/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/notifications:
+    get:
+      operationId: getNotifications
+      tags: [Notifications]
+      summary: List notifications, newest first
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of notifications
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: '`nextCursor` from the previous page. Leave out for the first page.'
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Source:
+      name: source
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/SyncSource' }
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema: { type: string }
+    FriendId:
+      name: friendId
+      in: path
+      required: true
+      schema: { type: string }
+    MeetingId:
+      name: meetingId
+      in: path
+      required: true
+      schema: { type: string }
+    ProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    AuthSession:
+      description: Signed in
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AuthSession' }
+    User:
+      description: The signed-in user
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/User' }
+    Meeting:
+      description: The meeting in its current state
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Meeting' }
+    SyncStarted:
+      description: Sync started
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SourceSyncStatus' }
+    BadRequest:
+      description: 'Invalid input. `VALIDATION_FAILED` lists the fields in `errors`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+    Unauthorized:
+      description: 'Missing, expired or revoked credentials (`UNAUTHORIZED`)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+    Forbidden:
+      description: 'Not allowed (`FORBIDDEN`, `CONSENT_REQUIRED`)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+    NotFound:
+      description: 'No such resource, or not visible to this user (`NOT_FOUND`)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+    Conflict:
+      description: 'The current state does not allow this (`VERSION_CONFLICT`, `INVALID_STATE`, `IDENTITY_IN_USE`)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+    TooManyRequests:
+      description: 'Rate limited (`RATE_LIMITED`, `OTP_ATTEMPTS_EXCEEDED`). Wait `retryAfterSeconds`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetail' }
+
+  schemas:
+    # Errors
+    ProblemDetail:
+      description: RFC 7807 problem, extended with `code`, `errors` and `retryAfterSeconds`.
+      type: object
+      required: [title, status, code]
+      properties:
+        type: { type: string, format: uri-reference, default: 'about:blank' }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        code: { type: string, description: Stable machine-readable error code, example: OTP_INVALID }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+        retryAfterSeconds: { type: integer }
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field: { type: string, example: phoneNumber }
+        message: { type: string, example: must be a valid E.164 number }
+
+    # Auth
+    OtpRequest:
+      type: object
+      required: [phoneNumber]
+      properties:
+        phoneNumber: { $ref: '#/components/schemas/PhoneNumber' }
+    OtpChallenge:
+      type: object
+      required: [expiresInSeconds, resendAfterSeconds]
+      properties:
+        expiresInSeconds: { type: integer, example: 300 }
+        resendAfterSeconds: { type: integer, example: 30 }
+    VerifyOtpRequest:
+      type: object
+      required: [phoneNumber, code]
+      properties:
+        phoneNumber: { $ref: '#/components/schemas/PhoneNumber' }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+    GoogleSignInRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken: { type: string }
+    FacebookSignInRequest:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken: { type: string }
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, expiresInSeconds]
+      properties:
+        accessToken: { type: string, description: JWT sent as the bearer token }
+        refreshToken: { type: string }
+        expiresInSeconds: { type: integer, description: Lifetime of the access token, example: 900 }
+    AuthSession:
+      type: object
+      required: [tokens, user, isNewUser]
+      properties:
+        tokens: { $ref: '#/components/schemas/TokenPair' }
+        user: { $ref: '#/components/schemas/User' }
+        isNewUser: { type: boolean }
+
+    # Me
+    User:
+      type: object
+      required: [id, onboardingCompleted, identities]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        phoneNumber: { $ref: '#/components/schemas/PhoneNumber' }
+        email: { type: string, format: email }
+        avatarUrl: { type: string, format: uri }
+        city: { $ref: '#/components/schemas/City' }
+        onboardingCompleted: { type: boolean }
+        identities:
+          type: array
+          items: { $ref: '#/components/schemas/IdentityProvider' }
+    IdentityProvider:
+      type: string
+      enum: [PHONE, GOOGLE, FACEBOOK]
+    SocialProvider:
+      type: string
+      enum: [GOOGLE, FACEBOOK]
+    UpdateMeRequest:
+      type: object
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 50 }
+        cityId: { type: string }
+        avatarKey: { type: string, description: From `POST /v1/me/avatar` }
+    AvatarUploadRequest:
+      type: object
+      required: [contentType, sizeBytes]
+      properties:
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: integer, format: int64, minimum: 1, maximum: 5242880 }
+    AvatarUpload:
+      type: object
+      required: [uploadUrl, avatarKey, expiresAt]
+      properties:
+        uploadUrl: { type: string, format: uri }
+        avatarKey: { type: string }
+        expiresAt: { type: string, format: date-time }
+    LinkIdentityRequest:
+      type: object
+      required: [provider, token]
+      properties:
+        provider: { $ref: '#/components/schemas/SocialProvider' }
+        token: { type: string, description: Google ID token or Facebook access token }
+    SyncSource:
+      type: string
+      enum: [CONTACTS, GOOGLE, FACEBOOK]
+    Consent:
+      type: object
+      required: [source, granted]
+      properties:
+        source: { $ref: '#/components/schemas/SyncSource' }
+        granted: { type: boolean }
+        updatedAt: { type: string, format: date-time, description: Left out until the user first decides }
+    ConsentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Consent' }
+    UpdateConsentRequest:
+      type: object
+      required: [granted]
+      properties:
+        granted: { type: boolean }
+    DevicePlatform:
+      type: string
+      enum: [ANDROID]
+    RegisterDeviceRequest:
+      type: object
+      required: [pushToken, platform]
+      properties:
+        pushToken: { type: string, description: FCM registration token }
+        platform: { $ref: '#/components/schemas/DevicePlatform' }
+    Device:
+      type: object
+      required: [id, platform]
+      properties:
+        id: { type: string }
+        platform: { $ref: '#/components/schemas/DevicePlatform' }
+
+    # Cities
+    City:
+      type: object
+      required: [id, name, countryCode]
+      properties:
+        id: { type: string }
+        name: { type: string, example: Bengaluru }
+        region: { type: string, example: Karnataka }
+        countryCode: { type: string, description: ISO 3166-1 alpha-2, example: IN }
+    CityList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/City' }
+
+    # Contacts
+    PhoneContactsSyncRequest:
+      type: object
+      required: [phoneHashes]
+      properties:
+        phoneHashes:
+          type: array
+          maxItems: 1000
+          items: { $ref: '#/components/schemas/PhoneHash' }
+        removedPhoneHashes:
+          type: array
+          description: Numbers deleted from the address book since the last sync
+          maxItems: 1000
+          items: { $ref: '#/components/schemas/PhoneHash' }
+    PhoneContactsSyncResult:
+      type: object
+      required: [receivedCount, matchedCount]
+      properties:
+        receivedCount: { type: integer }
+        matchedCount: { type: integer, description: How many of these contacts use CatchU }
+    GoogleContactsSyncRequest:
+      type: object
+      required: [serverAuthCode]
+      properties:
+        serverAuthCode: { type: string, description: 'One-time code with the `contacts.readonly` scope' }
+    FacebookFriendsSyncRequest:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken: { type: string, description: 'Token with the `user_friends` permission' }
+    SyncState:
+      type: string
+      enum: [NEVER_SYNCED, IN_PROGRESS, SUCCEEDED, FAILED]
+    SourceSyncStatus:
+      type: object
+      required: [source, state, matchedCount]
+      properties:
+        source: { $ref: '#/components/schemas/SyncSource' }
+        state: { $ref: '#/components/schemas/SyncState' }
+        matchedCount: { type: integer }
+        lastSyncedAt: { type: string, format: date-time }
+    SourceSyncStatusList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SourceSyncStatus' }
+
+    # Friends
+    FriendScope:
+      type: string
+      enum: [city, all]
+    Friend:
+      type: object
+      required: [id, displayName, sources, hidden]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri }
+        city: { $ref: '#/components/schemas/City' }
+        sources:
+          type: array
+          description: Where the connection was found
+          items: { $ref: '#/components/schemas/SyncSource' }
+        hidden: { type: boolean }
+    FriendPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Friend' }
+        nextCursor: { type: string }
+
+    # Meetings
+    MeetingPeriod:
+      type: string
+      enum: [upcoming, past]
+    MeetingStatus:
+      type: string
+      description: |
+        `PROPOSED` -> `CONFIRMED` once an invitee accepts (and back if nobody is left).
+        Either one -> `COMPLETED` after the meeting time, or `CANCELLED` by the organizer. Both are final.
+      enum: [PROPOSED, CONFIRMED, COMPLETED, CANCELLED]
+    ParticipantRole:
+      type: string
+      enum: [ORGANIZER, INVITEE]
+    RsvpStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, DECLINED, MAYBE]
+    RsvpAnswer:
+      type: string
+      enum: [ACCEPTED, DECLINED, MAYBE]
+    ProposalStatus:
+      type: string
+      enum: [PENDING, ACCEPTED, REJECTED]
+    MeetingParticipant:
+      type: object
+      required: [userId, displayName, role, rsvp]
+      properties:
+        userId: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri }
+        role: { $ref: '#/components/schemas/ParticipantRole' }
+        rsvp: { $ref: '#/components/schemas/RsvpStatus' }
+    TimeProposal:
+      type: object
+      required: [id, proposedByUserId, startsAt, status]
+      properties:
+        id: { type: string }
+        proposedByUserId: { type: string }
+        startsAt: { type: string, format: date-time }
+        note: { type: string }
+        status: { $ref: '#/components/schemas/ProposalStatus' }
+    Meeting:
+      type: object
+      required: [id, title, startsAt, timeZone, status, participants, proposals, version]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        startsAt: { type: string, format: date-time }
+        timeZone: { $ref: '#/components/schemas/TimeZone' }
+        placeName: { type: string }
+        notes: { type: string }
+        status: { $ref: '#/components/schemas/MeetingStatus' }
+        participants:
+          type: array
+          description: The organizer first, then the invitees
+          items: { $ref: '#/components/schemas/MeetingParticipant' }
+        proposals:
+          type: array
+          items: { $ref: '#/components/schemas/TimeProposal' }
+        version: { type: integer, description: Increases with every change }
+    MeetingPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Meeting' }
+        nextCursor: { type: string }
+    CreateMeetingRequest:
+      type: object
+      required: [title, startsAt, timeZone, inviteeIds]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        startsAt: { type: string, format: date-time, description: Must be in the future }
+        timeZone: { $ref: '#/components/schemas/TimeZone' }
+        placeName: { type: string, maxLength: 200 }
+        notes: { type: string, maxLength: 1000 }
+        inviteeIds:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: { type: string }
+    UpdateMeetingRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        startsAt: { type: string, format: date-time, description: Must be in the future }
+        timeZone: { $ref: '#/components/schemas/TimeZone' }
+        placeName: { type: string, maxLength: 200 }
+        notes: { type: string, maxLength: 1000 }
+    UpdateRsvpRequest:
+      type: object
+      required: [answer]
+      properties:
+        answer: { $ref: '#/components/schemas/RsvpAnswer' }
+    ProposeTimeRequest:
+      type: object
+      required: [startsAt]
+      properties:
+        startsAt: { type: string, format: date-time, description: Must be in the future }
+        note: { type: string, maxLength: 200 }
+
+    # Notifications
+    NotificationType:
+      type: string
+      description: New values may be added. Clients must accept values they do not know.
+      enum:
+        - MEETING_INVITE
+        - MEETING_RSVP
+        - MEETING_TIME_PROPOSED
+        - MEETING_RESCHEDULED
+        - MEETING_CANCELLED
+        - MEETING_REMINDER
+        - FRIEND_JOINED
+    Notification:
+      type: object
+      required: [id, type, title, body, createdAt]
+      properties:
+        id: { type: string }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        title: { type: string }
+        body: { type: string }
+        meetingId: { type: string, description: Set for `MEETING_*` types }
+        friendId: { type: string, description: Set for `FRIEND_JOINED` }
+        createdAt: { type: string, format: date-time }
+    NotificationPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Notification' }
+        nextCursor: { type: string }
+
+    # Shared formats
+    PhoneNumber:
+      type: string
+      description: E.164
+      pattern: '^\+[1-9][0-9]{6,14}$'
+      example: '+919876543210'
+    PhoneHash:
+      type: string
+      description: Lowercase hex SHA-256 of the E.164 number
+      pattern: '^[0-9a-f]{64}$'
+    TimeZone:
+      type: string
+      description: IANA time zone the meeting was planned in
+      example: Asia/Kolkata

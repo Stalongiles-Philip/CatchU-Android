@@ -26,6 +26,10 @@ jobs:
       - name: Assemble mock debug
         run: ./gradlew assembleMockDebug
 
+      # The flavors contain different code, so a green mock build says nothing about prod.
+      - name: Assemble prod debug
+        run: ./gradlew assembleProdDebug
+
       - name: Unit tests
         run: ./gradlew testMockDebugUnitTest
 

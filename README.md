@@ -28,7 +28,7 @@ Build types are `debug` and `release`, so the variants are `mockDebug`, `mockRel
 ./gradlew lintMockDebug             # Android Lint
 ```
 
-Run `./gradlew ktlintCheck detekt lintMockDebug testMockDebugUnitTest` before opening a PR. CI (`.github/workflows/ci.yml`) runs the same checks plus `assembleMockDebug`.
+Run `./gradlew ktlintCheck detekt lintMockDebug testMockDebugUnitTest` before opening a PR. CI (`.github/workflows/ci.yml`) runs the same checks and builds both flavors.
 
 ## Workflow
 
@@ -45,6 +45,7 @@ Single `:app` module, packaged by feature (`com.catchu.app`):
 
 ```
 core/designsystem   CatchUTheme (light/dark colour schemes, typography), shared components
+core/network        CatchUApi (Retrofit), NetworkResult, API models
 core/common/ui      UiState<T> (Loading / Success / Error) and UiText
 feature/<name>      one package per feature: screens, ViewModels, Hilt modules
 navigation          type-safe routes, CatchUNavHost, CatchUApp (scaffold + bottom bar)
@@ -61,6 +62,22 @@ Splash ─▶ Auth graph (Phone ─▶ OTP, Phone ─▶ Social sign-in)
 ```
 
 Signing in clears the Auth screens, finishing onboarding clears Onboarding, and signing out clears everything, so Back never returns to a finished flow.
+
+## API
+
+[docs/api/openapi.yaml](docs/api/openapi.yaml) is the contract with the backend and the source of truth. To change the API, edit the spec first, then `CatchUApi` and `core/network/model`. `OpenApiContractTest` fails until they match.
+
+- **Results:** every `CatchUApi` function returns a `NetworkResult`: `Success`, `HttpError` (with the RFC 7807 problem), `NetworkError` (offline, timeout) or `UnexpectedError` (unreadable answer). Nothing is thrown.
+- **`prod`:** Retrofit, calling `BASE_URL` (`http://10.0.2.2:8080/`, the development machine as seen from the emulator, until Day 39).
+- **`mock`:** `FakeCatchUApi`, in memory, with a 400 ms delay. It enforces the contract's rules, and its state resets when the app restarts.
+
+| To try in `mock` | Use |
+|---|---|
+| Existing, onboarded account | `+919876543210`, Google or Facebook |
+| New account that needs onboarding | any other valid number, such as `+14155550123` |
+| OTP | `123456` (anything else is rejected) |
+
+The screens start using the API on Day 5.
 
 ## Code style
 
