@@ -39,6 +39,29 @@ Each plan day is one branch and one pull request:
 3. Open a PR titled `[DNN] <title>` using the template.
 4. Merge once CI is green, then start the next day.
 
+## Architecture
+
+Single `:app` module, packaged by feature (`com.catchu.app`):
+
+```
+core/designsystem   CatchUTheme (light/dark colour schemes, typography), shared components
+core/common/ui      UiState<T> (Loading / Success / Error) and UiText
+feature/<name>      one package per feature: screens, ViewModels, Hilt modules
+navigation          type-safe routes, CatchUNavHost, CatchUApp (scaffold + bottom bar)
+```
+
+- **DI:** Hilt. `CatchUApplication` is the `@HiltAndroidApp`; ViewModels are `@HiltViewModel` and are obtained in Compose with `hiltViewModel()`.
+- **State:** ViewModels expose a `StateFlow` of state and take user actions as plain function calls. Screens come in pairs: a stateful `XxxScreen` that owns the ViewModel or state, and a stateless `XxxContent` that only renders its parameters (used by previews and tests).
+- **Navigation:** `@Serializable` route objects in `navigation/Routes.kt`. Screens never see the `NavController`; they expose callbacks, and `CatchUNavHost` decides where each leads and which back stack entries to clear.
+
+```
+Splash ─▶ Auth graph (Phone ─▶ OTP, Phone ─▶ Social sign-in)
+       ─▶ Onboarding graph (Profile setup)
+       ─▶ Main graph (bottom bar: Friends · Meetings · Profile)
+```
+
+Signing in clears the Auth screens, finishing onboarding clears Onboarding, and signing out clears everything, so Back never returns to a finished flow.
+
 ## Code style
 
 - Kotlin style comes from ktlint (`android_studio` code style), configured in `.editorconfig`.

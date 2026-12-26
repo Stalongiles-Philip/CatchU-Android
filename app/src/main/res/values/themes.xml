@@ -1,4 +1,6 @@
 <resources>
-    <!-- Window theme only; the Compose Material 3 theme arrives on Day 2. -->
-    <style name="Theme.CatchU" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Window theme only; Compose draws everything with CatchUTheme. -->
+    <style name="Theme.CatchU" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

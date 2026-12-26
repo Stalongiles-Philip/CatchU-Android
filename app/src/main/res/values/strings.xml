@@ -1,6 +1,41 @@
 <resources>
     <string name="app_name">CatchU</string>
-    <string name="welcome_title">Welcome to CatchU</string>
-    <string name="welcome_subtitle">Meet the friends who live in your city.</string>
+    <string name="app_tagline">Meet the friends who live in your city.</string>
     <string name="build_info">Backend: %1$s · %2$s</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_retry">Try again</string>
+
+    <string name="splash_error">Couldn\'t load your account. Please try again.</string>
+
+    <string name="nav_friends">Friends</string>
+    <string name="nav_meetings">Meetings</string>
+    <string name="nav_profile">Profile</string>
+
+    <string name="auth_phone_title">Sign in</string>
+    <string name="auth_phone_heading">What\'s your mobile number?</string>
+    <string name="auth_phone_description">We\'ll text you a 6-digit code to confirm it\'s you.</string>
+    <string name="auth_phone_label">Mobile number</string>
+    <string name="auth_phone_send_code">Send code</string>
+    <string name="auth_phone_other_options">Other ways to sign in</string>
+    <string name="auth_otp_title">Verify your number</string>
+    <string name="auth_otp_description">Enter the 6-digit code we sent to %1$s.</string>
+    <string name="auth_otp_verify">Verify</string>
+    <string name="auth_social_title">Other ways to sign in</string>
+    <string name="auth_social_description">Use your Google or Facebook account. You can link the other one later.</string>
+    <string name="auth_social_google">Continue with Google</string>
+    <string name="auth_social_facebook">Continue with Facebook</string>
+
+    <string name="onboarding_title">Your profile</string>
+    <string name="onboarding_heading">Set up your profile</string>
+    <string name="onboarding_description">Add your name, city and photo so friends can find you.</string>
+    <string name="onboarding_finish">Finish</string>
+
+    <string name="friends_heading">Friends in your city</string>
+    <string name="friends_description">Friends from your contacts, Google and Facebook who live in your city will appear here.</string>
+    <string name="meetings_heading">Your meetings</string>
+    <string name="meetings_description">Plan a meeting with friends nearby. Upcoming and past meetings will appear here.</string>
+    <string name="profile_heading">Your account</string>
+    <string name="profile_description">Edit your profile, linked accounts and sync settings.</string>
+    <string name="profile_sign_out">Sign out</string>
 </resources>
