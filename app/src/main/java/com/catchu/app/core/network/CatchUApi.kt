@@ -49,6 +49,8 @@ import retrofit2.http.Query
  * operation ids, and OpenApiContractTest fails if the two drift apart.
  *
  * The `prod` flavor binds the Retrofit implementation and the `mock` flavor binds FakeCatchUApi.
+ *
+ * Calls carry the session's access token unless they are marked [Unauthenticated].
  */
 interface CatchUApi :
     AuthApi,
@@ -60,18 +62,23 @@ interface CatchUApi :
     NotificationsApi
 
 interface AuthApi {
+    @Unauthenticated
     @POST("v1/auth/otp/request")
     suspend fun requestOtp(@Body request: OtpRequest): NetworkResult<OtpChallenge>
 
+    @Unauthenticated
     @POST("v1/auth/otp/verify")
     suspend fun verifyOtp(@Body request: VerifyOtpRequest): NetworkResult<AuthSession>
 
+    @Unauthenticated
     @POST("v1/auth/google")
     suspend fun signInWithGoogle(@Body request: GoogleSignInRequest): NetworkResult<AuthSession>
 
+    @Unauthenticated
     @POST("v1/auth/facebook")
     suspend fun signInWithFacebook(@Body request: FacebookSignInRequest): NetworkResult<AuthSession>
 
+    @Unauthenticated
     @POST("v1/auth/refresh")
     suspend fun refreshTokens(@Body request: RefreshTokenRequest): NetworkResult<TokenPair>
 

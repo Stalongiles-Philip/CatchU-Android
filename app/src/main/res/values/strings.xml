@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">CatchU</string>
-    <string name="app_tagline">Meet the friends who live in your city.</string>
+    <string name="app_tagline">People • Places • Always Closer</string>
+    <string name="app_slogan">New place.\nSame people.\nCloser connections.</string>
     <string name="build_info">Backend: %1$s · %2$s</string>
 
     <string name="action_back">Back</string>
@@ -17,14 +18,21 @@
     <string name="auth_phone_description">We\'ll text you a 6-digit code to confirm it\'s you.</string>
     <string name="auth_phone_label">Mobile number</string>
     <string name="auth_phone_send_code">Send code</string>
-    <string name="auth_phone_other_options">Other ways to sign in</string>
     <string name="auth_otp_title">Verify your number</string>
     <string name="auth_otp_description">Enter the 6-digit code we sent to %1$s.</string>
     <string name="auth_otp_verify">Verify</string>
-    <string name="auth_social_title">Other ways to sign in</string>
-    <string name="auth_social_description">Use your Google or Facebook account. You can link the other one later.</string>
+    <string name="auth_sign_in_heading">Sign in to find friends near you</string>
+    <string name="auth_phone_continue">Continue with phone number</string>
     <string name="auth_social_google">Continue with Google</string>
     <string name="auth_social_facebook">Continue with Facebook</string>
+    <string name="auth_sign_in_error">Couldn\'t sign in. Please try again.</string>
+    <!-- %1$s is Google or Facebook. -->
+    <string name="auth_sign_in_rejected">CatchU couldn\'t confirm your %1$s account. Please try again.</string>
+    <string name="auth_sign_in_offline">You\'re offline. Check your connection and try again.</string>
+    <string name="auth_sign_in_provider_failed">%1$s sign-in didn\'t work. Please try again or use another way.</string>
+    <string name="auth_sign_in_not_configured">%1$s sign-in isn\'t set up in this build yet.</string>
+    <string name="auth_sign_in_privacy">CatchU gets your name, email and profile photo from the account you choose. With Facebook, it also sees which of your friends use CatchU. CatchU never posts for you.</string>
+    <string name="auth_sign_in_sharing_note">Sharing your location or places with friends is optional. You choose what to share, and you can change it later.</string>
 
     <string name="onboarding_title">Your profile</string>
     <string name="onboarding_heading">Set up your profile</string>

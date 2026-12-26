@@ -7,3 +7,9 @@
 # API models are created only by the JSON parser, through those signatures. R8 cannot see that, treats them
 # as unused and removes them, which crashes the first API call.
 -keep,allowobfuscation @kotlinx.serialization.Serializable class com.catchu.app.core.network.model.**
+
+# Credential Manager finds its Google Play services provider by reflection (documented by androidx.credentials).
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}

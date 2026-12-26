@@ -1,27 +1,36 @@
 package com.catchu.app.feature.splash
 
+import com.catchu.app.core.session.AuthState
+import com.catchu.app.core.session.SessionRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
-/** Where the app opens after the splash screen. */
+/** The part of the app that fits the user's [AuthState]. */
 enum class StartDestination { Auth, Onboarding, Main }
 
-/** Decides the [StartDestination]. May throw [java.io.IOException] if stored state can't be read. */
+fun AuthState.toStartDestination(): StartDestination = when (this) {
+    AuthState.SignedOut -> StartDestination.Auth
+    is AuthState.SignedIn -> if (onboardingCompleted) StartDestination.Main else StartDestination.Onboarding
+}
+
+/** Decides where the app opens. May throw [java.io.IOException] if stored state can't be read. */
 fun interface StartDestinationResolver {
     suspend fun resolve(): StartDestination
 }
 
-/** Until sessions exist, every launch starts at sign-in. Day 4 replaces this with a session check. */
-class DefaultStartDestinationResolver @Inject constructor() : StartDestinationResolver {
-    override suspend fun resolve(): StartDestination = StartDestination.Auth
+/** Uses only the stored session, so the app opens offline. An expired token is refreshed by the first API call. */
+class SessionStartDestinationResolver @Inject constructor(private val sessionRepository: SessionRepository) :
+    StartDestinationResolver {
+    override suspend fun resolve(): StartDestination = sessionRepository.authState.first().toStartDestination()
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 interface SplashModule {
     @Binds
-    fun bindStartDestinationResolver(impl: DefaultStartDestinationResolver): StartDestinationResolver
+    fun bindStartDestinationResolver(impl: SessionStartDestinationResolver): StartDestinationResolver
 }

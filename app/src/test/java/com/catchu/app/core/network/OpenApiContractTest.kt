@@ -191,7 +191,7 @@ class OpenApiContractTest {
         else -> kind.toString()
     }
 
-    /** "GET /v1/me" to a summary of its name, parameters, request body and success response. */
+    /** "GET /v1/me" to a summary of its name, parameters, request body, success response and need for a session. */
     private fun specOperations(): Map<String, String> = spec.map("paths").flatMap { (path, item) ->
         val pathItem = item.asMap()
         val shared = pathItem["parameters"].asList()
@@ -202,7 +202,13 @@ class OpenApiContractTest {
             val body = operation["requestBody"]?.let { schemaName(it.asMap()) }
             val success = operation.map("responses").entries.single { it.key.startsWith("2") }.value.asMap()
             "${verb.uppercase()} $path" to
-                summary(operation["operationId"].toString(), parameters, body, schemaName(dereference(success)))
+                summary(
+                    operation["operationId"].toString(),
+                    parameters,
+                    body,
+                    schemaName(dereference(success)),
+                    needsSession = operation["security"] != emptyList<Any>()
+                )
         }
     }.toMap()
 
@@ -220,11 +226,22 @@ class OpenApiContractTest {
             }
             val bodyIndex = method.parameterAnnotations.indexOfFirst { list -> list.any { it is Body } }
             val body = method.genericParameterTypes.getOrNull(bodyIndex)?.let(::modelName)
-            httpLine(method) to summary(method.name, parameters, body, modelName(resultType(method)))
+            httpLine(method) to summary(
+                method.name,
+                parameters,
+                body,
+                modelName(resultType(method)),
+                needsSession = !method.isAnnotationPresent(Unauthenticated::class.java)
+            )
         }
 
-    private fun summary(name: String, parameters: List<String>, body: String?, response: String?) =
-        "$name(${parameters.sorted().joinToString()}) body=$body response=$response"
+    private fun summary(
+        name: String,
+        parameters: List<String>,
+        body: String?,
+        response: String?,
+        needsSession: Boolean
+    ) = "$name(${parameters.sorted().joinToString()}) body=$body response=$response needsSession=$needsSession"
 
     private fun httpLine(method: Method): String = method.annotations.firstNotNullOf {
         when (it) {
