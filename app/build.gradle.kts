@@ -27,6 +27,12 @@ val googleWebClientId = signInKey("googleWebClientId")
 val facebookAppId = signInKey("facebookAppId")
 val facebookClientToken = signInKey("facebookClientToken")
 
+// The server the `prod` flavor talks to: the hosted backend on Render, unless local.properties sets
+// catchu.baseUrl, for example to a backend on this machine. Retrofit needs the trailing slash.
+val prodBaseUrl = signInKey("baseUrl").ifEmpty { "https://catchu-backend.onrender.com/" }.also {
+    require(it.endsWith("/")) { "catchu.baseUrl must end with a slash: $it" }
+}
+
 android {
     namespace = "com.catchu.app"
     compileSdk {
@@ -64,8 +70,7 @@ android {
         }
         create("prod") {
             dimension = "backend"
-            // A backend running on the development machine, as seen from the emulator. Day 39 sets this per build type.
-            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8080/\"")
+            buildConfigField("String", "BASE_URL", "\"$prodBaseUrl\"")
         }
     }
 
