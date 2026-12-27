@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -19,8 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,13 +28,18 @@ import com.catchu.app.core.common.ui.UiState
 import com.catchu.app.core.common.ui.UiText
 import com.catchu.app.core.common.ui.asString
 import com.catchu.app.core.designsystem.component.CatchULogo
+import com.catchu.app.core.designsystem.component.CatchUWordmark
 import com.catchu.app.core.designsystem.component.CitySkyline
 import com.catchu.app.core.designsystem.component.ErrorContent
 import com.catchu.app.core.designsystem.component.OnSky
+import com.catchu.app.core.designsystem.component.TravellerFigure
 import com.catchu.app.core.designsystem.theme.CatchUTheme
 
-/** The logo sits a little above the middle, leaving the lower part to the skyline and the slogan. */
+/** The logo sits a little above the middle, leaving the lower part to the skyline and the traveller. */
 private const val LOGO_TOP_FRACTION = 0.22f
+
+/** As in the storyboard's Launch screen: the traveller stands in front of the city, a third of the height. */
+private const val TRAVELLER_HEIGHT_FRACTION = 0.34f
 
 /** Stateful entry point: owns the ViewModel and reports where to go next. */
 @Composable
@@ -55,6 +57,7 @@ fun SplashScreen(onStartDestinationResolved: (StartDestination) -> Unit, viewMod
 fun SplashContent(uiState: UiState<StartDestination>, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize()) {
         CitySkyline(modifier = Modifier.fillMaxSize())
+        TravellerFigure(modifier = Modifier.align(Alignment.BottomCenter).fillMaxHeight(TRAVELLER_HEIGHT_FRACTION))
         Column(
             modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -62,12 +65,7 @@ fun SplashContent(uiState: UiState<StartDestination>, onRetry: () -> Unit, modif
             Spacer(modifier = Modifier.fillMaxHeight(LOGO_TOP_FRACTION))
             CatchULogo(size = 96.dp)
             Spacer(modifier = Modifier.height(20.dp))
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = OnSky
-            )
+            CatchUWordmark(style = MaterialTheme.typography.displaySmall, color = OnSky)
             Text(
                 text = stringResource(R.string.app_tagline),
                 style = MaterialTheme.typography.titleMedium,
@@ -81,15 +79,6 @@ fun SplashContent(uiState: UiState<StartDestination>, onRetry: () -> Unit, modif
                 }
                 UiState.Loading, is UiState.Success -> CircularProgressIndicator(color = OnSky)
             }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.app_slogan),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 96.dp),
-                style = MaterialTheme.typography.headlineSmall,
-                fontStyle = FontStyle.Italic,
-                color = OnSky,
-                textAlign = TextAlign.Start
-            )
         }
     }
 }

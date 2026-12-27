@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">CatchU (mock)</string>
+    <!-- FakeCatchUApi.OTP_CODE: the only code the fake server accepts. -->
+    <string name="auth_otp_demo_hint" translatable="false">Mock build: the OTP is 123456.</string>
 </resources>
