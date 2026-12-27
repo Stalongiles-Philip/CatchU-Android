@@ -1,11 +1,13 @@
 <resources>
     <string name="app_name">CatchU</string>
     <string name="app_tagline">People • Places • Always Closer</string>
-    <string name="app_slogan">New place.\nSame people.\nCloser connections.</string>
+    <string name="privacy_policy_url" translatable="false">https://stalongiles-philip.github.io/catchu-site/privacy-policy.html</string>
     <string name="build_info">Backend: %1$s · %2$s</string>
 
     <string name="action_back">Back</string>
     <string name="action_retry">Try again</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
 
     <string name="splash_error">Couldn\'t load your account. Please try again.</string>
 
@@ -13,31 +15,107 @@
     <string name="nav_meetings">Meetings</string>
     <string name="nav_profile">Profile</string>
 
-    <string name="auth_phone_title">Sign in</string>
-    <string name="auth_phone_heading">What\'s your mobile number?</string>
-    <string name="auth_phone_description">We\'ll text you a 6-digit code to confirm it\'s you.</string>
-    <string name="auth_phone_label">Mobile number</string>
-    <string name="auth_phone_send_code">Send code</string>
-    <string name="auth_otp_title">Verify your number</string>
-    <string name="auth_otp_description">Enter the 6-digit code we sent to %1$s.</string>
-    <string name="auth_otp_verify">Verify</string>
-    <string name="auth_sign_in_heading">Sign in to find friends near you</string>
-    <string name="auth_phone_continue">Continue with phone number</string>
+    <string name="welcome_heading">Welcome to</string>
+    <string name="welcome_benefit_friends">Find nearby friends &amp; people</string>
+    <string name="welcome_benefit_places">Discover stays, food &amp; places</string>
+    <string name="welcome_benefit_alerts">Get notified when friends are nearby</string>
+    <string name="welcome_get_started">Get Started</string>
+
+    <string name="auth_sign_in_subtitle">Sign in to continue</string>
     <string name="auth_social_google">Continue with Google</string>
     <string name="auth_social_facebook">Continue with Facebook</string>
+    <string name="auth_phone_continue">Continue with Mobile Number</string>
+    <!-- %1$s is auth_privacy_policy, shown as a link. The Terms of Service have no page yet. -->
+    <string name="auth_terms_notice">By continuing, you agree to our Terms of Service &amp; %1$s</string>
+    <string name="auth_privacy_policy">Privacy Policy</string>
     <string name="auth_sign_in_error">Couldn\'t sign in. Please try again.</string>
     <!-- %1$s is Google or Facebook. -->
     <string name="auth_sign_in_rejected">CatchU couldn\'t confirm your %1$s account. Please try again.</string>
     <string name="auth_sign_in_offline">You\'re offline. Check your connection and try again.</string>
     <string name="auth_sign_in_provider_failed">%1$s sign-in didn\'t work. Please try again or use another way.</string>
     <string name="auth_sign_in_not_configured">%1$s sign-in isn\'t set up in this build yet.</string>
-    <string name="auth_sign_in_privacy">CatchU gets your name, email and profile photo from the account you choose. With Facebook, it also sees which of your friends use CatchU. CatchU never posts for you.</string>
-    <string name="auth_sign_in_sharing_note">Sharing your location or places with friends is optional. You choose what to share, and you can change it later.</string>
 
-    <string name="onboarding_title">Your profile</string>
-    <string name="onboarding_heading">Set up your profile</string>
-    <string name="onboarding_description">Add your name, city and photo so friends can find you.</string>
-    <string name="onboarding_finish">Finish</string>
+    <string name="auth_phone_title">Mobile Number</string>
+    <string name="auth_phone_heading">Enter your mobile number</string>
+    <string name="auth_phone_description">We\'ll send a 6-digit OTP to verify it.</string>
+    <string name="auth_phone_label">Mobile number</string>
+    <!-- %1$s is the country, %2$s its dialling code, such as +91. -->
+    <string name="auth_phone_country">Country code: %1$s, %2$s</string>
+    <string name="auth_phone_invalid">Enter a valid mobile number.</string>
+    <string name="auth_phone_send_code">Send OTP</string>
+    <string name="auth_phone_sending">Sending OTP…</string>
+    <string name="auth_phone_send_failed">Couldn\'t send the OTP. Please try again.</string>
+    <!-- %1$d is a number of seconds. -->
+    <plurals name="auth_phone_wait">
+        <item quantity="one">Please wait %1$d second before asking for another OTP.</item>
+        <item quantity="other">Please wait %1$d seconds before asking for another OTP.</item>
+    </plurals>
+    <string name="auth_phone_unavailable">Signing in with a mobile number isn\'t available yet. Please continue with Google or Facebook.</string>
+    <string name="country_india">India</string>
+    <string name="country_uae">United Arab Emirates</string>
+    <string name="country_us_canada">United States and Canada</string>
+    <string name="country_uk">United Kingdom</string>
+    <string name="country_singapore">Singapore</string>
+    <string name="country_australia">Australia</string>
+
+    <string name="auth_otp_title">Mobile Number (OTP)</string>
+    <string name="auth_otp_heading">Verify Mobile Number</string>
+    <!-- %1$s is the mobile number, such as +91 98765 43210. -->
+    <string name="auth_otp_description">Enter the 6-digit OTP sent to\n%1$s</string>
+    <!-- %1$s is minutes and seconds, such as 00:24. -->
+    <string name="auth_otp_resend_in">Resend OTP in %1$s</string>
+    <string name="auth_otp_resend">Resend OTP</string>
+    <string name="auth_otp_verify">Verify &amp; Continue</string>
+    <string name="auth_otp_invalid">That OTP isn\'t right. Please check it and try again.</string>
+    <string name="auth_otp_expired">This OTP has expired. Tap Resend OTP to get a new one.</string>
+    <string name="auth_otp_attempts_exceeded">Too many wrong tries. Tap Resend OTP to get a new one.</string>
+    <string name="auth_otp_failed">Couldn\'t check the OTP. Please try again.</string>
+    <!-- Empty: only the mock build, whose fake server takes one fixed code, shows a hint. -->
+    <string name="auth_otp_demo_hint" translatable="false"></string>
+
+    <string name="onboarding_not_now">Not Now</string>
+    <string name="onboarding_contacts_heading">Sync Your Contacts</string>
+    <string name="onboarding_contacts_description">Find your contacts on CatchU, see who\'s nearby, and stay connected.</string>
+    <string name="onboarding_contacts_discover">Discover contacts using CatchU</string>
+    <string name="onboarding_contacts_nearby">Check nearby &amp; availability</string>
+    <string name="onboarding_contacts_share">Share your availability with selected contacts</string>
+    <string name="onboarding_contacts_note">CatchU uses only your contacts\' phone numbers, to find who\'s on CatchU. Names, photos and other details stay on your phone.</string>
+    <string name="onboarding_contacts_sync">Sync Contacts</string>
+
+    <string name="onboarding_location_heading">Allow Location Access</string>
+    <string name="onboarding_location_description">We need your location to show nearby friends, places, stays and more.</string>
+    <string name="onboarding_location_contacts">Find nearby contacts</string>
+    <string name="onboarding_location_places">Show nearby stays &amp; places</string>
+    <string name="onboarding_location_alerts">Notify when contacts are nearby</string>
+    <string name="onboarding_location_note">CatchU uses your location only while the app is open. Sharing it with friends is a separate choice, and it\'s off until you turn it on.</string>
+    <string name="onboarding_location_allow">Allow Location</string>
+
+    <string name="onboarding_availability_heading">Share Your Availability</string>
+    <string name="onboarding_availability_description">Let your synced contacts know when you\'re available to meet.</string>
+    <string name="onboarding_availability_save">Save &amp; Continue</string>
+    <string name="availability_available">Available</string>
+    <string name="availability_available_detail">Open to meet</string>
+    <string name="availability_busy">Busy</string>
+    <string name="availability_busy_detail">Not available</string>
+    <string name="availability_away">Away</string>
+    <string name="availability_away_detail">In transit / Not in city</string>
+    <string name="availability_custom">Custom</string>
+    <string name="availability_custom_detail">Set time range</string>
+    <!-- %1$s is a time of day, such as 6:00 PM. -->
+    <string name="availability_from">From %1$s</string>
+    <!-- %1$s is a time of day, such as 9:00 PM. -->
+    <string name="availability_until">Until %1$s</string>
+    <string name="availability_from_title">Available from</string>
+    <string name="availability_until_title">Available until</string>
+    <string name="availability_same_time">Choose an end time that differs from the start time.</string>
+
+    <string name="onboarding_all_set_heading">You\'re all set! 🎉</string>
+    <string name="onboarding_all_set_description">Your account is ready, and you\'re ready to CatchU.</string>
+    <string name="onboarding_all_set_both_off">Contacts and location are off. You can turn them on any time in your phone\'s Settings.</string>
+    <string name="onboarding_all_set_contacts_off">Contacts are off. You can turn them on any time in your phone\'s Settings.</string>
+    <string name="onboarding_all_set_location_off">Location is off. You can turn it on any time in your phone\'s Settings.</string>
+    <string name="onboarding_all_set_go">Go to Dashboard</string>
+    <string name="onboarding_finish_error">Couldn\'t finish setting up. Please try again.</string>
 
     <string name="friends_heading">Friends in your city</string>
     <string name="friends_description">Friends from your contacts, Google and Facebook who live in your city will appear here.</string>

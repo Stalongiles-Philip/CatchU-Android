@@ -46,6 +46,30 @@ class SessionRepositoryTest {
     }
 
     @Test
+    fun `finishing onboarding is kept with the session`() = runTest {
+        val store = InMemoryDataStore<Session?>(stored.copy(onboardingCompleted = false))
+        val repository = DefaultSessionRepository(store, unusedApi())
+
+        repository.authState.test {
+            assertEquals(AuthState.SignedIn("user-1", onboardingCompleted = false), awaitItem())
+
+            repository.completeOnboarding()
+
+            assertEquals(AuthState.SignedIn("user-1", onboardingCompleted = true), awaitItem())
+        }
+        assertEquals(stored, store.value)
+    }
+
+    @Test
+    fun `finishing onboarding after signing out does not bring the session back`() = runTest {
+        val store = InMemoryDataStore<Session?>(null)
+
+        DefaultSessionRepository(store, unusedApi()).completeOnboarding()
+
+        assertNull(store.value)
+    }
+
+    @Test
     fun `sign-out revokes the refresh token while the session still exists`() = runTest {
         val store = InMemoryDataStore<Session?>(stored)
         val revoked = mutableListOf<Pair<String, Session?>>()

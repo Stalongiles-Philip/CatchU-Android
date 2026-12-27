@@ -62,3 +62,27 @@ internal val SkyLow = Color(0xFF7C5CF2)
 internal val SkyHorizon = Color(0xFFF3A46B)
 internal val Skyline = Color(0xFF0E0A3A)
 internal val WindowLight = Color(0xFFFFD27A)
+
+// Welcome artwork: the same city by day, in soft violets.
+internal val DaySkyTop = Color(0xFFE6E0FF)
+internal val DaySkyMiddle = Color(0xFFD3C9FF)
+internal val DaySkyLow = Color(0xFFE9D9F6)
+internal val DaySkyHorizon = Color(0xFFFFE1CC)
+internal val DaySkyline = Color(0xFF9D8CF5)
+internal val DayWindow = Color(0xFFF4F1FF)
+internal val Traveller = Color(0xFF1C1745)
+internal val TravellerPack = Color(0xFF2E2770)
+internal val TravellerPocket = Color(0xFF3F368F)
+
+// Accents from the storyboard: the orange "U" of the name, map pins and highlights.
+internal val BrandOrange = Color(0xFFF7931E)
+internal val Coral = Color(0xFFEE5A48)
+
+// "Available" and places on the map. At least 3:1 against both the light and the dark surface.
+internal val Emerald = Color(0xFF2E9E50)
+
+// The street map of the location step, in daylight colours in both themes.
+internal val MapLand = Color(0xFFEAF2E3)
+internal val MapPark = Color(0xFFC6E5BA)
+internal val MapWater = Color(0xFFBCDDF5)
+internal val MapRoad = Color(0xFFFFE19A)
