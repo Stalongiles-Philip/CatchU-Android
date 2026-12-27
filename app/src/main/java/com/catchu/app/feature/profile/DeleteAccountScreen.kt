@@ -43,7 +43,7 @@ fun DeleteAccountScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DeleteAccountContent(
         uiState = uiState,
-        onDelete = viewModel::deleteAccount,
+        onDelete = { viewModel.onDeleteConfirmed() },
         onNavigateBack = onNavigateBack,
         modifier = modifier
     )
