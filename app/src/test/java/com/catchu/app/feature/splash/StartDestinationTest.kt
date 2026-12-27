@@ -25,5 +25,7 @@ class StartDestinationTest {
         override suspend fun signIn(authSession: AuthSession) = error("not used")
 
         override suspend fun signOut() = error("not used")
+
+        override suspend fun deleteAccount() = error("not used")
     }
 }
