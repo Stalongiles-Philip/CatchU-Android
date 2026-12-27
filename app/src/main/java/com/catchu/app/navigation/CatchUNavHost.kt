@@ -13,6 +13,7 @@ import com.catchu.app.BuildInfo
 import com.catchu.app.feature.auth.OtpScreen
 import com.catchu.app.feature.auth.PhoneScreen
 import com.catchu.app.feature.auth.SignInScreen
+import com.catchu.app.feature.auth.WelcomeScreen
 import com.catchu.app.feature.friends.FriendsScreen
 import com.catchu.app.feature.meetings.MeetingsScreen
 import com.catchu.app.feature.onboarding.OnboardingScreen
@@ -46,14 +47,18 @@ fun CatchUNavHost(navController: NavHostController, onSignOut: () -> Unit, modif
     }
 }
 
+/** Steps 2 to 4 of the storyboard: Welcome, the sign-in methods, then a mobile number and its code. */
 private fun NavGraphBuilder.authGraph(navController: NavHostController) {
-    navigation<AuthGraph>(startDestination = SignInRoute) {
+    navigation<AuthGraph>(startDestination = WelcomeRoute) {
+        composable<WelcomeRoute> {
+            WelcomeScreen(onGetStarted = { navController.navigate(SignInRoute) })
+        }
         composable<SignInRoute> {
             SignInScreen(onContinueWithPhone = { navController.navigate(PhoneRoute) })
         }
         composable<PhoneRoute> {
             PhoneScreen(
-                onSendCode = { phoneNumber -> navController.navigate(OtpRoute(phoneNumber)) },
+                onCodeSent = { sent -> navController.navigate(OtpRoute(sent.phoneNumber, sent.resendAfterSeconds)) },
                 onNavigateBack = navController::navigateUp
             )
         }
@@ -61,6 +66,7 @@ private fun NavGraphBuilder.authGraph(navController: NavHostController) {
             val route = backStackEntry.toRoute<OtpRoute>()
             OtpScreen(
                 phoneNumber = route.phoneNumber,
+                resendAfterSeconds = route.resendAfterSeconds,
                 onNavigateBack = navController::navigateUp
             )
         }
