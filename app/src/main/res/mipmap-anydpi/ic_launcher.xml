@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The artwork is one full-bleed bitmap (mipmap-*/ic_launcher_art.png), sized so that the
+    "CatchU" text stays inside the area every launcher mask keeps. It is the background layer,
+    so it does not shift when a launcher animates the foreground. The source images for the
+    store listings are app/src/main/ic_launcher-playstore.png (512 px) and docs/store/icon-1024.png.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@mipmap/ic_launcher_art" />
+    <foreground android:drawable="@android:color/transparent" />
+    <!-- Themed icons (Android 13+) use the single-colour pin. -->
     <monochrome android:drawable="@drawable/ic_launcher_foreground" />
 </adaptive-icon>
