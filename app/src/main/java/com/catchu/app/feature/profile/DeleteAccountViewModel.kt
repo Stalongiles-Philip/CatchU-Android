@@ -30,7 +30,8 @@ class DeleteAccountViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DeleteAccountUiState())
     val uiState: StateFlow<DeleteAccountUiState> = _uiState.asStateFlow()
 
-    fun deleteAccount() {
+    /** The user confirmed in the dialog: asks the server to delete the account. */
+    fun onDeleteConfirmed() {
         if (_uiState.value.isDeleting) return
         _uiState.value = DeleteAccountUiState(isDeleting = true)
         viewModelScope.launch {

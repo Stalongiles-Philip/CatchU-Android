@@ -45,7 +45,7 @@ class DeleteAccountViewModelTest {
 
     @Test
     fun `deleting clears the session, forgets the providers and stays busy`() = runTest {
-        viewModel.deleteAccount()
+        viewModel.onDeleteConfirmed()
         runCurrent()
 
         assertEquals(1, deleteCalls)
@@ -56,8 +56,8 @@ class DeleteAccountViewModelTest {
 
     @Test
     fun `a second tap while deleting does nothing`() = runTest {
-        viewModel.deleteAccount()
-        viewModel.deleteAccount()
+        viewModel.onDeleteConfirmed()
+        viewModel.onDeleteConfirmed()
         runCurrent()
 
         assertEquals(1, deleteCalls)
@@ -67,7 +67,7 @@ class DeleteAccountViewModelTest {
     fun `offline keeps the session and shows the offline message`() = runTest {
         answer = NetworkResult.NetworkError(IOException("offline"))
 
-        viewModel.deleteAccount()
+        viewModel.onDeleteConfirmed()
         runCurrent()
 
         assertNotNull(store.value)
@@ -81,7 +81,7 @@ class DeleteAccountViewModelTest {
     @Test
     fun `a server error keeps the session and can be retried`() = runTest {
         answer = NetworkResult.HttpError(500, problem = null)
-        viewModel.deleteAccount()
+        viewModel.onDeleteConfirmed()
         runCurrent()
 
         assertNotNull(store.value)
@@ -91,7 +91,7 @@ class DeleteAccountViewModelTest {
         )
 
         answer = NetworkResult.Success(Unit)
-        viewModel.deleteAccount()
+        viewModel.onDeleteConfirmed()
         runCurrent()
 
         assertEquals(2, deleteCalls)
@@ -101,7 +101,7 @@ class DeleteAccountViewModelTest {
     @Test
     fun `dismissing the error clears it`() = runTest {
         answer = NetworkResult.HttpError(500, problem = null)
-        viewModel.deleteAccount()
+        viewModel.onDeleteConfirmed()
         runCurrent()
 
         viewModel.onErrorShown()
