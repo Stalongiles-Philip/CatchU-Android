@@ -9,11 +9,14 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object AuthGraph
 
+@Serializable data object WelcomeRoute
+
 @Serializable data object SignInRoute
 
 @Serializable data object PhoneRoute
 
-@Serializable data class OtpRoute(val phoneNumber: String)
+/** [phoneNumber] is E.164; another code may be asked for after [resendAfterSeconds]. */
+@Serializable data class OtpRoute(val phoneNumber: String, val resendAfterSeconds: Int)
 
 @Serializable data object OnboardingGraph
 
