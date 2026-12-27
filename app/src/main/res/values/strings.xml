@@ -6,6 +6,8 @@
 
     <string name="action_back">Back</string>
     <string name="action_retry">Try again</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
 
     <string name="splash_error">Couldn\'t load your account. Please try again.</string>
 
@@ -71,10 +73,49 @@
     <!-- Empty: only the mock build, whose fake server takes one fixed code, shows a hint. -->
     <string name="auth_otp_demo_hint" translatable="false"></string>
 
-    <string name="onboarding_title">Your profile</string>
-    <string name="onboarding_heading">Set up your profile</string>
-    <string name="onboarding_description">Add your name, city and photo so friends can find you.</string>
-    <string name="onboarding_finish">Finish</string>
+    <string name="onboarding_not_now">Not Now</string>
+    <string name="onboarding_contacts_heading">Sync Your Contacts</string>
+    <string name="onboarding_contacts_description">Find your contacts on CatchU, see who\'s nearby, and stay connected.</string>
+    <string name="onboarding_contacts_discover">Discover contacts using CatchU</string>
+    <string name="onboarding_contacts_nearby">Check nearby &amp; availability</string>
+    <string name="onboarding_contacts_share">Share your availability with selected contacts</string>
+    <string name="onboarding_contacts_note">CatchU uses only your contacts\' phone numbers, to find who\'s on CatchU. Names, photos and other details stay on your phone.</string>
+    <string name="onboarding_contacts_sync">Sync Contacts</string>
+
+    <string name="onboarding_location_heading">Allow Location Access</string>
+    <string name="onboarding_location_description">We need your location to show nearby friends, places, stays and more.</string>
+    <string name="onboarding_location_contacts">Find nearby contacts</string>
+    <string name="onboarding_location_places">Show nearby stays &amp; places</string>
+    <string name="onboarding_location_alerts">Notify when contacts are nearby</string>
+    <string name="onboarding_location_note">CatchU uses your location only while the app is open. Sharing it with friends is a separate choice, and it\'s off until you turn it on.</string>
+    <string name="onboarding_location_allow">Allow Location</string>
+
+    <string name="onboarding_availability_heading">Share Your Availability</string>
+    <string name="onboarding_availability_description">Let your synced contacts know when you\'re available to meet.</string>
+    <string name="onboarding_availability_save">Save &amp; Continue</string>
+    <string name="availability_available">Available</string>
+    <string name="availability_available_detail">Open to meet</string>
+    <string name="availability_busy">Busy</string>
+    <string name="availability_busy_detail">Not available</string>
+    <string name="availability_away">Away</string>
+    <string name="availability_away_detail">In transit / Not in city</string>
+    <string name="availability_custom">Custom</string>
+    <string name="availability_custom_detail">Set time range</string>
+    <!-- %1$s is a time of day, such as 6:00 PM. -->
+    <string name="availability_from">From %1$s</string>
+    <!-- %1$s is a time of day, such as 9:00 PM. -->
+    <string name="availability_until">Until %1$s</string>
+    <string name="availability_from_title">Available from</string>
+    <string name="availability_until_title">Available until</string>
+    <string name="availability_same_time">Choose an end time that differs from the start time.</string>
+
+    <string name="onboarding_all_set_heading">You\'re all set! 🎉</string>
+    <string name="onboarding_all_set_description">Your account is ready, and you\'re ready to CatchU.</string>
+    <string name="onboarding_all_set_both_off">Contacts and location are off. You can turn them on any time in your phone\'s Settings.</string>
+    <string name="onboarding_all_set_contacts_off">Contacts are off. You can turn them on any time in your phone\'s Settings.</string>
+    <string name="onboarding_all_set_location_off">Location is off. You can turn it on any time in your phone\'s Settings.</string>
+    <string name="onboarding_all_set_go">Go to Dashboard</string>
+    <string name="onboarding_finish_error">Couldn\'t finish setting up. Please try again.</string>
 
     <string name="friends_heading">Friends in your city</string>
     <string name="friends_description">Friends from your contacts, Google and Facebook who live in your city will appear here.</string>

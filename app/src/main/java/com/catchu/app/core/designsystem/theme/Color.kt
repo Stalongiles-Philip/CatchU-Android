@@ -77,3 +77,12 @@ internal val TravellerPocket = Color(0xFF3F368F)
 // Accents from the storyboard: the orange "U" of the name, map pins and highlights.
 internal val BrandOrange = Color(0xFFF7931E)
 internal val Coral = Color(0xFFEE5A48)
+
+// "Available" and places on the map. At least 3:1 against both the light and the dark surface.
+internal val Emerald = Color(0xFF2E9E50)
+
+// The street map of the location step, in daylight colours in both themes.
+internal val MapLand = Color(0xFFEAF2E3)
+internal val MapPark = Color(0xFFC6E5BA)
+internal val MapWater = Color(0xFFBCDDF5)
+internal val MapRoad = Color(0xFFFFE19A)

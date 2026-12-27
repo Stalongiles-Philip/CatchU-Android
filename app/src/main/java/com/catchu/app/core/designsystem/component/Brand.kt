@@ -217,7 +217,8 @@ fun MapPins(
 @Suppress("MagicNumber")
 private val PIN_SPOTS = listOf(0.18f to 0.42f, 0.36f to 0.18f, 0.66f to 0.24f, 0.84f to 0.48f)
 
-private fun DrawScope.drawPin(center: Offset, radius: Float, color: Color) {
+/** A map pin whose round head has its middle at [center]. Its point is [radius] × 2.3 below that. */
+internal fun DrawScope.drawPin(center: Offset, radius: Float, color: Color) {
     val point = Path().apply {
         moveTo(center.x, center.y + radius * PIN_TIP)
         lineTo(center.x - radius * PIN_SHOULDER_X, center.y + radius * PIN_SHOULDER_Y)
