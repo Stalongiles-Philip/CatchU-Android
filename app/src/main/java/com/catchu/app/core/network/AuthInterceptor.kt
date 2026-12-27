@@ -20,7 +20,7 @@ class AuthInterceptor(private val sessionStore: DataStore<Session?>) : Intercept
         val request = chain.request()
         // Blocking is fine here: OkHttp runs interceptors on its own background threads.
         val session = if (request.needsSession()) runBlocking { sessionStore.data.first() } else null
-        return chain.proceed(session?.let(request::authorizedBy) ?: request)
+        return chain.proceed(session?.let { request.authorizedBy(it) } ?: request)
     }
 
     /** Requests made outside Retrofit, such as uploads to a presigned URL, must never carry the token. */

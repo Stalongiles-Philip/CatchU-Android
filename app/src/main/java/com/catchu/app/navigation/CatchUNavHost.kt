@@ -70,7 +70,7 @@ private fun NavGraphBuilder.authGraph(navController: NavHostController) {
 private fun NavGraphBuilder.onboardingGraph(navController: NavHostController) {
     navigation<OnboardingGraph>(startDestination = ProfileSetupRoute) {
         composable<ProfileSetupRoute> {
-            OnboardingScreen(onFinished = navController::navigateToMain)
+            OnboardingScreen(onFinished = { navController.navigateToMain() })
         }
     }
 }

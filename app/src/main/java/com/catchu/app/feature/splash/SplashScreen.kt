@@ -47,7 +47,7 @@ fun SplashScreen(onStartDestinationResolved: (StartDestination) -> Unit, viewMod
     if (state is UiState.Success) {
         LaunchedEffect(state.data) { onStartDestinationResolved(state.data) }
     }
-    SplashContent(uiState = state, onRetry = viewModel::onRetry)
+    SplashContent(uiState = state, onRetry = { viewModel.onRetry() })
 }
 
 /** Stateless UI: renders whatever state it is given. Previews and UI tests use this directly. */
