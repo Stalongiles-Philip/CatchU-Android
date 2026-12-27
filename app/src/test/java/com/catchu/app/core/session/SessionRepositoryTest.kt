@@ -53,8 +53,9 @@ class SessionRepositoryTest {
             revoked += it.refreshToken to store.value
             NetworkResult.Success(Unit)
         }
+        val repository = DefaultSessionRepository(store, api)
 
-        DefaultSessionRepository(store, api).signOut()
+        repository.signOut()
 
         assertEquals(listOf("refresh" to stored), revoked)
         assertNull(store.value)
@@ -70,8 +71,9 @@ class SessionRepositoryTest {
                 return NetworkResult.Success(Unit)
             }
         }
+        val repository = DefaultSessionRepository(store, api)
 
-        val result = DefaultSessionRepository(store, api).deleteAccount()
+        val result = repository.deleteAccount()
 
         assertEquals(NetworkResult.Success(Unit), result)
         assertEquals(1, deleted)
@@ -85,8 +87,9 @@ class SessionRepositoryTest {
         val api = object : CatchUApi by unusedApi() {
             override suspend fun deleteMe(): NetworkResult<Unit> = failure
         }
+        val repository = DefaultSessionRepository(store, api)
 
-        val result = DefaultSessionRepository(store, api).deleteAccount()
+        val result = repository.deleteAccount()
 
         assertEquals(failure, result)
         assertEquals(stored, store.value)
@@ -95,8 +98,10 @@ class SessionRepositoryTest {
     @Test
     fun `sign-out works offline`() = runTest {
         val store = InMemoryDataStore<Session?>(stored)
+        val offline = LogoutApi { NetworkResult.NetworkError(IOException("offline")) }
+        val repository = DefaultSessionRepository(store, offline)
 
-        DefaultSessionRepository(store, LogoutApi { NetworkResult.NetworkError(IOException("offline")) }).signOut()
+        repository.signOut()
 
         assertNull(store.value)
     }
@@ -105,8 +110,9 @@ class SessionRepositoryTest {
     @Test
     fun `sign-out does not wait long for a server that hangs`() = runTest {
         val store = InMemoryDataStore<Session?>(stored)
+        val repository = DefaultSessionRepository(store, LogoutApi { awaitCancellation() })
 
-        DefaultSessionRepository(store, LogoutApi { awaitCancellation() }).signOut()
+        repository.signOut()
 
         assertNull(store.value)
         assertEquals(3_000, currentTime)
@@ -116,10 +122,11 @@ class SessionRepositoryTest {
     @Test
     fun `sign-out completes even if its screen goes away`() = runTest {
         val store = InMemoryDataStore<Session?>(stored)
-        val signOut = launch { DefaultSessionRepository(store, LogoutApi { awaitCancellation() }).signOut() }
+        val repository = DefaultSessionRepository(store, LogoutApi { awaitCancellation() })
+        val signingOut = launch { repository.signOut() }
         runCurrent()
 
-        signOut.cancelAndJoin()
+        signingOut.cancelAndJoin()
 
         assertNull(store.value)
     }
