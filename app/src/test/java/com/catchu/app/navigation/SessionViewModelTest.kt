@@ -26,7 +26,9 @@ class SessionViewModelTest {
     private val stored = Session("user-1", "access", "refresh", onboardingCompleted = true)
     private val store = InMemoryDataStore<Session?>(stored)
     private val revoked = mutableListOf<String>()
-    private var providerSignOuts = 0
+
+    /** One entry per call to [ProviderSignOut]: whether the session was already gone at that point. */
+    private val providerSignOuts = mutableListOf<Boolean>()
 
     private val api = object : CatchUApi by unusedApi() {
         override suspend fun logout(request: RefreshTokenRequest): NetworkResult<Unit> {
@@ -38,7 +40,8 @@ class SessionViewModelTest {
     // Built on first use, inside a test: the constructor starts reading the session on
     // Dispatchers.Main, which MainDispatcherRule replaces only once the test starts.
     private val viewModel: SessionViewModel by lazy {
-        SessionViewModel(DefaultSessionRepository(store, api), ProviderSignOut { providerSignOuts++ })
+        val providerSignOut = ProviderSignOut { providerSignOuts += store.value == null }
+        SessionViewModel(DefaultSessionRepository(store, api), providerSignOut)
     }
 
     @Test
@@ -57,7 +60,17 @@ class SessionViewModelTest {
 
         assertEquals(listOf("refresh"), revoked)
         assertNull(store.value)
-        assertEquals(1, providerSignOuts)
+        assertEquals(listOf(true), providerSignOuts)
         assertEquals(AuthState.SignedOut, viewModel.authState.value)
+    }
+
+    @Test
+    fun `a second tap while signing out does nothing`() = runTest {
+        viewModel.onSignOut()
+        viewModel.onSignOut()
+        runCurrent()
+
+        assertEquals(listOf("refresh"), revoked)
+        assertEquals(listOf(true), providerSignOuts)
     }
 }

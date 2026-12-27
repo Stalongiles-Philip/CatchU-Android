@@ -6,6 +6,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.ClearCredentialException
 import com.catchu.app.BuildConfig
+import com.facebook.FacebookException
 import com.facebook.FacebookSdk
 import com.facebook.login.LoginManager
 import dagger.Binds
@@ -17,7 +18,10 @@ import javax.inject.Inject
 
 private const val TAG = "ProviderSignOut"
 
-/** Forgets the Google and Facebook accounts used to sign in, so the next user picks their own. */
+/**
+ * Forgets the Google and Facebook accounts used to sign in, so the next user picks their own.
+ * Best effort, called once CatchU's own session is gone: it logs its failures and does not throw.
+ */
 fun interface ProviderSignOut {
     suspend fun signOut()
 }
@@ -26,7 +30,11 @@ internal class DefaultProviderSignOut @Inject constructor(@ApplicationContext pr
     ProviderSignOut {
     override suspend fun signOut() {
         if (BuildConfig.FACEBOOK_CONFIGURED && FacebookSdk.isInitialized()) {
-            LoginManager.getInstance().logOut()
+            try {
+                LoginManager.getInstance().logOut()
+            } catch (e: FacebookException) {
+                Log.w(TAG, "Could not forget the Facebook account", e)
+            }
         }
         try {
             CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
