@@ -14,7 +14,8 @@
 - [ ] Manual steps:
 
 ### Checklist
-- [ ] Branch cut from the current module branch, not from `main`
+<!-- Into `main`: merge with "Create a merge commit" and keep the module branch. -->
+- [ ] Branch named `<module>/<what-it-does>` (no `feat/`), cut from the current module branch, not from `main`
 - [ ] PR targets `module/<name>`, or `main` when it merges a finished module
 - [ ] Tests added or updated
 - [ ] CI green
