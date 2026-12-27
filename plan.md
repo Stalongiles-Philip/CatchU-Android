@@ -64,6 +64,12 @@ Google and Facebook users go through the same steps 5 to 8. They can also verify
 - **Checks before a PR.**
   - Android: `./gradlew ktlintCheck detekt lintMockDebug testMockDebugUnitTest testProdDebugUnitTest`
   - Backend, in `java-spring`: `./gradlew check`, with JDK 21 and Docker running.
+  - Graphify, for every PR, including module PRs into `main`: the callers, change impact and linked tests of each changed function, and a trace of each flow it touches. Graphify indexes only `main`, so the check reads `main`'s graph, and a PR's own effect on the graph shows once it reaches `main`.
+- **Code that Graphify can follow.** Graphify links a call to a function by its name, so:
+  - A function does not share its name with a function it calls. `SessionViewModel.signOut()` calling `sessionRepository.signOut()` hid that call.
+  - Callbacks to the app's own functions are lambdas, such as `{ viewModel.onRetry() }`. A function reference such as `viewModel::onRetry` is not counted as a call.
+  - A test keeps the object it tests in a `val`, such as `val repository = …`, and calls that.
+  - Backend services and event listeners have their own tests, besides the API tests. Graphify cannot follow a MockMvc request, or a Spring event, to the code.
 - **Deploys.** Render deploys the backend from `deploy/render`.
 
 ### Modules
@@ -84,7 +90,7 @@ Google and Facebook users go through the same steps 5 to 8. They can also verify
 | `docs` | This plan, design and setup docs | README and docs |
 
 ## Modules: done and left
-Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
+Status on 27 December 2026. A `*` marks work that is done but not on `main` yet: only the Render setup, which is on `deploy/render`.
 
 ### core and platform
 **Done**
@@ -98,7 +104,7 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
 - Backend: a paid Render instance before testers use the app. The free one sleeps after 15 minutes, and the app's first request then times out. The free database expires on 20 January 2027.
 
 ### auth
-**Done:** Google and Facebook sign-in in both repos (backend: PR #3\*). Sessions with single-use refresh tokens, and sign out. Sign out everywhere on the backend. Setup notes. `prod` builds leave out "Continue with phone number" until phone sign-in works (Android: PR #14\*).
+**Done:** Google and Facebook sign-in in both repos (backend: PR #3). Sessions with single-use refresh tokens, and sign out. Sign out everywhere on the backend. Setup notes. `prod` builds leave out "Continue with phone number" until phone sign-in works (Android: PR #14).
 
 **Left**
 - Android: the Welcome screen. The login screen in the storyboard's style, with Terms of Service and Privacy Policy links. A mobile number screen with country code and validation. An OTP screen with 6 digits and a resend countdown.
@@ -173,14 +179,14 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
 **Needs:** a Firebase project.
 
 ### profile and user
-**Done:** `GET /v1/me`. Sign out. Delete account in both repos\* (backend: PR #4).
+**Done:** `GET /v1/me`. Sign out. Delete account in both repos (backend: PR #4).
 
 **Left**
 - Android: show and edit the name and photo. Linked sign-in methods. All privacy controls in one place: contacts sync, location, availability audience and live location. Sign out on every device.
 - Backend: `PATCH /v1/me` (shared with onboarding), photo upload, and linking sign-in methods. Deleting an account must also delete the new data: locations, availability, contact hashes, pings, devices, and community content as decision 9 says.
 
 ### release
-**Done:** branded splash, R8, new app icon\*, prod builds that point at Render\*, and the privacy policy and account-deletion pages.
+**Done:** branded splash, R8, new app icon, prod builds that point at Render, and the privacy policy and account-deletion pages.
 
 **Left**
 - Update the privacy policy before any Phase 1 feature ships. Today it says "We do not collect your precise location. We only use the city you pick.", and it says nothing about phone numbers, contacts, photos or reviews. Update the Play Data safety form to match.
@@ -196,7 +202,7 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
 **Left:** keep this plan's status current as modules land.
 
 ## Build order
-1. **Clean up:** done on 27 December 2026. The module branches hold all open work, and no `feat/` branches are left. Their PRs into `main` are open for review.
+1. **Clean up:** done on 27 December 2026. All open work went through the module branches into `main`, and no `feat/` branches are left.
 2. **auth:** Welcome, login screen, phone sign-in.
 3. **onboarding:** steps 5 to 8, and `PATCH /v1/me`.
 4. **home:** the dashboard and the new bottom bar. Tiles open their screens as each module lands.
