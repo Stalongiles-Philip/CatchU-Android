@@ -33,7 +33,7 @@ class TokenAuthenticator(private val sessionStore: DataStore<Session?>, private 
         val isRetry = response.priorResponse?.code == HTTP_UNAUTHORIZED
         // Nothing to refresh, or a fresh token was rejected too. Null gives the 401 to the caller.
         if (rejected == null || isRetry) return null
-        return runBlocking { replacementFor(rejected) }?.let(response.request::authorizedBy)
+        return runBlocking { replacementFor(rejected) }?.let { response.request.authorizedBy(it) }
     }
 
     private suspend fun replacementFor(rejected: Session): Session? = mutex.withLock {

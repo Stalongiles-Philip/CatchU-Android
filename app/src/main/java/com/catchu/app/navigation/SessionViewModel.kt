@@ -35,7 +35,8 @@ class SessionViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
 
-    fun signOut() {
+    /** The user tapped Sign out: ends this session and forgets the Google and Facebook accounts. */
+    fun onSignOut() {
         viewModelScope.launch {
             try {
                 sessionRepository.signOut()

@@ -41,7 +41,7 @@ fun CatchUApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val redirect = authState?.redirectFrom(currentDestination)
-    LaunchedEffect(redirect) { redirect?.let(navController::navigateClearingBackStack) }
+    LaunchedEffect(redirect) { redirect?.let { navController.navigateClearingBackStack(it) } }
     val showBottomBar = currentDestination.isInGraph(MainGraph::class) &&
         currentDestination?.hasRoute(DeleteAccountRoute::class) != true
 
@@ -53,14 +53,14 @@ fun CatchUApp(
             if (showBottomBar) {
                 CatchUNavigationBar(
                     currentDestination = currentDestination,
-                    onNavigate = navController::navigateToTopLevelDestination
+                    onNavigate = { navController.navigateToTopLevelDestination(it) }
                 )
             }
         }
     ) { innerPadding ->
         CatchUNavHost(
             navController = navController,
-            onSignOut = sessionViewModel::signOut,
+            onSignOut = { sessionViewModel.onSignOut() },
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)
         )
     }
