@@ -38,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.catchu.app.BuildConfig
 import com.catchu.app.R
 import com.catchu.app.core.common.ui.UiText
 import com.catchu.app.core.common.ui.asString
@@ -56,17 +57,21 @@ fun SignInScreen(onContinueWithPhone: () -> Unit, viewModel: SignInViewModel = h
         uiState = uiState,
         onGoogle = { if (viewModel.onProviderStarted(SignInMethod.Google)) signInWithGoogle() },
         onFacebook = { if (viewModel.onProviderStarted(SignInMethod.Facebook)) signInWithFacebook() },
-        onPhone = onContinueWithPhone
+        // Left out of builds whose backend can't sign in by phone yet: PHONE_SIGN_IN in app/build.gradle.kts.
+        onPhone = if (BuildConfig.PHONE_SIGN_IN) onContinueWithPhone else null
     )
 }
 
-/** Stateless UI: renders whatever state it is given. Previews and UI tests use this directly. */
+/**
+ * Stateless UI: renders whatever state it is given. Previews and UI tests use this directly.
+ * A null [onPhone] leaves out the phone button.
+ */
 @Composable
 fun SignInContent(
     uiState: SignInUiState,
     onGoogle: () -> Unit,
     onFacebook: () -> Unit,
-    onPhone: () -> Unit,
+    onPhone: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Scaffold(modifier = modifier) { innerPadding ->
@@ -130,7 +135,12 @@ private fun BrandHeader() {
 }
 
 @Composable
-private fun SignInButtons(busyWith: SignInMethod?, onGoogle: () -> Unit, onFacebook: () -> Unit, onPhone: () -> Unit) {
+private fun SignInButtons(
+    busyWith: SignInMethod?,
+    onGoogle: () -> Unit,
+    onFacebook: () -> Unit,
+    onPhone: (() -> Unit)?
+) {
     val enabled = busyWith == null
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SignInButton(
@@ -147,14 +157,16 @@ private fun SignInButtons(busyWith: SignInMethod?, onGoogle: () -> Unit, onFaceb
             enabled = enabled,
             onClick = onFacebook
         )
-        SignInButton(
-            text = stringResource(R.string.auth_phone_continue),
-            icon = R.drawable.ic_phone,
-            busy = false,
-            enabled = enabled,
-            onClick = onPhone,
-            tintIcon = true
-        )
+        if (onPhone != null) {
+            SignInButton(
+                text = stringResource(R.string.auth_phone_continue),
+                icon = R.drawable.ic_phone,
+                busy = false,
+                enabled = enabled,
+                onClick = onPhone,
+                tintIcon = true
+            )
+        }
     }
 }
 
@@ -220,6 +232,13 @@ private fun SharingNote() {
 @Composable
 private fun SignInContentPreview() {
     CatchUTheme { SignInContent(uiState = SignInUiState(), onGoogle = {}, onFacebook = {}, onPhone = {}) }
+}
+
+/** What `prod` builds show until the backend can sign in by phone. */
+@Preview
+@Composable
+private fun SignInContentWithoutPhonePreview() {
+    CatchUTheme { SignInContent(uiState = SignInUiState(), onGoogle = {}, onFacebook = {}, onPhone = null) }
 }
 
 @Preview

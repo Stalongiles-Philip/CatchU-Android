@@ -58,6 +58,8 @@ android {
         resValue("string", "facebook_client_token", facebookClientToken)
         manifestPlaceholders["facebookLoginScheme"] =
             if (facebookAppId.isEmpty()) "fb-not-configured" else "fb$facebookAppId"
+        // Phone sign-in needs a backend that sends real codes. Until there is one, only `mock` offers it.
+        buildConfigField("boolean", "PHONE_SIGN_IN", "false")
     }
 
     // Which backend the app talks to. `mock` = in-memory fake (Days 1-38), `prod` = real server (Day 39+).
@@ -67,6 +69,8 @@ android {
             dimension = "backend"
             applicationIdSuffix = ".mock"
             versionNameSuffix = "-mock"
+            // The fake backend accepts the made-up code that PlaceholderSignInViewModel sends.
+            buildConfigField("boolean", "PHONE_SIGN_IN", "true")
         }
         create("prod") {
             dimension = "backend"
