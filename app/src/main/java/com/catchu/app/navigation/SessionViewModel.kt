@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,16 +36,26 @@ class SessionViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
 
-    /** The user tapped Sign out: ends this session and forgets the Google and Facebook accounts. */
+    private var signingOut: Job? = null
+
+    /**
+     * The user tapped Sign out: ends this session and forgets the Google and Facebook accounts.
+     * A second tap while that runs does nothing.
+     */
     fun onSignOut() {
-        viewModelScope.launch {
-            try {
+        if (signingOut?.isActive == true) return
+        signingOut = viewModelScope.launch {
+            val sessionEnded = try {
                 sessionRepository.signOut()
-                providerSignOut.signOut()
+                true
             } catch (e: IOException) {
                 // The user is still signed in and still sees the button, so they can try again.
                 Log.e(TAG, "Could not delete the session", e)
+                false
             }
+            // Outside the try: forgetting the accounts is best effort and logs its own failures, so
+            // none of them can be reported as a session that could not be deleted.
+            if (sessionEnded) providerSignOut.signOut()
         }
     }
 }
