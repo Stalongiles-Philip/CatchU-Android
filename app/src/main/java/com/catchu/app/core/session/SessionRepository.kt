@@ -2,6 +2,7 @@ package com.catchu.app.core.session
 
 import androidx.datastore.core.DataStore
 import com.catchu.app.core.network.CatchUApi
+import com.catchu.app.core.network.NetworkResult
 import com.catchu.app.core.network.model.AuthSession
 import com.catchu.app.core.network.model.RefreshTokenRequest
 import javax.inject.Inject
@@ -31,6 +32,12 @@ interface SessionRepository {
 
     /** Always signs out on this device, even when the server cannot be reached. */
     suspend fun signOut()
+
+    /**
+     * Asks the server to delete the account and, only if it did, ends the session on this device.
+     * On any failure the user stays signed in and can try again.
+     */
+    suspend fun deleteAccount(): NetworkResult<Unit>
 }
 
 class DefaultSessionRepository @Inject constructor(
@@ -67,5 +74,12 @@ class DefaultSessionRepository @Inject constructor(
         } finally {
             withContext(NonCancellable) { sessionStore.updateData { null } }
         }
+    }
+
+    override suspend fun deleteAccount(): NetworkResult<Unit> {
+        val result = api.deleteMe()
+        // The tokens died with the account, so there is nothing to revoke: just forget them.
+        if (result is NetworkResult.Success) withContext(NonCancellable) { sessionStore.updateData { null } }
+        return result
     }
 }

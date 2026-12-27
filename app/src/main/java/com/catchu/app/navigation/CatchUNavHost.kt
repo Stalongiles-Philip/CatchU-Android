@@ -16,6 +16,7 @@ import com.catchu.app.feature.auth.SignInScreen
 import com.catchu.app.feature.friends.FriendsScreen
 import com.catchu.app.feature.meetings.MeetingsScreen
 import com.catchu.app.feature.onboarding.OnboardingScreen
+import com.catchu.app.feature.profile.DeleteAccountScreen
 import com.catchu.app.feature.profile.ProfileScreen
 import com.catchu.app.feature.splash.SplashScreen
 import com.catchu.app.feature.splash.StartDestination
@@ -41,7 +42,7 @@ fun CatchUNavHost(navController: NavHostController, onSignOut: () -> Unit, modif
         }
         authGraph(navController)
         onboardingGraph(navController)
-        mainGraph(onSignOut)
+        mainGraph(navController, onSignOut)
     }
 }
 
@@ -74,14 +75,20 @@ private fun NavGraphBuilder.onboardingGraph(navController: NavHostController) {
     }
 }
 
-private fun NavGraphBuilder.mainGraph(onSignOut: () -> Unit) {
+private fun NavGraphBuilder.mainGraph(navController: NavHostController, onSignOut: () -> Unit) {
     navigation<MainGraph>(startDestination = FriendsRoute) {
         composable<FriendsRoute> { FriendsScreen() }
         composable<MeetingsRoute> { MeetingsScreen() }
         composable<ProfileRoute> {
             val buildInfo = remember { BuildInfo.current() }
-            ProfileScreen(buildInfo = buildInfo, onSignOut = onSignOut)
+            ProfileScreen(
+                buildInfo = buildInfo,
+                onSignOut = onSignOut,
+                onDeleteAccount = { navController.navigate(DeleteAccountRoute) }
+            )
         }
+        // Deleting the account ends the session, and CatchUApp then leaves this graph by itself.
+        composable<DeleteAccountRoute> { DeleteAccountScreen(onNavigateBack = navController::navigateUp) }
     }
 }
 
