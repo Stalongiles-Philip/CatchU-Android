@@ -30,6 +30,13 @@ interface SessionRepository {
     /** Call with the answer of any sign-in endpoint. */
     suspend fun signIn(authSession: AuthSession)
 
+    /**
+     * Remembers that the signed-in user finished onboarding, so the app opens at the main screens from
+     * now on. Only this device knows: the server has no endpoint for it yet, so after the next sign-in
+     * onboarding shows again. Does nothing when nobody is signed in.
+     */
+    suspend fun completeOnboarding()
+
     /** Always signs out on this device, even when the server cannot be reached. */
     suspend fun signOut()
 
@@ -64,6 +71,10 @@ class DefaultSessionRepository @Inject constructor(
                 onboardingCompleted = authSession.user.onboardingCompleted
             )
         }
+    }
+
+    override suspend fun completeOnboarding() {
+        sessionStore.updateData { it?.copy(onboardingCompleted = true) }
     }
 
     override suspend fun signOut() {

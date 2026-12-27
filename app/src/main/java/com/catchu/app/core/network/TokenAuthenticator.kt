@@ -59,7 +59,17 @@ class TokenAuthenticator(private val sessionStore: DataStore<Session?>, private 
             is NetworkResult.UnexpectedError -> throw IOException("Token refresh: unreadable answer", result.cause)
         }
 
-    /** Does nothing if the user signed out during the refresh, so the session does not come back. */
+    /**
+     * Applies [transform] to the stored session if it still holds the refresh token that was used. Does
+     * nothing if the user signed out or someone else signed in during the refresh, so that session stays.
+     * Other changes made meanwhile, such as finishing onboarding, are kept, and so are the new tokens:
+     * the old refresh token is spent.
+     */
     private suspend fun replace(session: Session, transform: (Session) -> Session?): Session? =
-        sessionStore.updateData { if (it == session) transform(it) else it }?.takeIf { it.userId == session.userId }
+        sessionStore.updateData { current ->
+            val sameTokens = current != null &&
+                current.userId == session.userId &&
+                current.refreshToken == session.refreshToken
+            if (sameTokens) transform(current) else current
+        }?.takeIf { it.userId == session.userId }
 }

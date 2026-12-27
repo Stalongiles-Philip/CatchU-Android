@@ -29,7 +29,8 @@ import com.catchu.app.feature.splash.toStartDestination
 
 /**
  * App shell: the navigation host, plus the bottom bar while a Main-graph tab is showing.
- * Also moves the user to the right screens when they sign in or out, wherever that happened.
+ * Also moves the user to the right screens when they sign in or out, or finish onboarding, wherever
+ * that happened.
  */
 @Composable
 fun CatchUApp(
@@ -85,7 +86,8 @@ private fun CatchUNavigationBar(currentDestination: NavDestination?, onNavigate:
 private fun AuthState.redirectFrom(current: NavDestination?): StartDestination? {
     val isMisplaced = when (this) {
         AuthState.SignedOut -> current.isInGraph(OnboardingGraph::class) || current.isInGraph(MainGraph::class)
-        is AuthState.SignedIn -> current.isInGraph(AuthGraph::class)
+        is AuthState.SignedIn ->
+            current.isInGraph(AuthGraph::class) || (onboardingCompleted && current.isInGraph(OnboardingGraph::class))
     }
     return if (isMisplaced) toStartDestination() else null
 }

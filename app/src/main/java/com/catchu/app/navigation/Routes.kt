@@ -20,7 +20,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object OnboardingGraph
 
-@Serializable data object ProfileSetupRoute
+@Serializable data object ContactSyncRoute
+
+@Serializable data object LocationAccessRoute
+
+@Serializable data object AvailabilityRoute
+
+@Serializable data object AllSetRoute
 
 @Serializable data object MainGraph
 

@@ -149,6 +149,20 @@ class SessionNetworkTest {
     }
 
     @Test
+    fun `finishing onboarding during a refresh keeps the new tokens`() = runBlocking {
+        // The old refresh token is spent once the server answers, so dropping the new one would end the session.
+        store.updateData { expired.copy(onboardingCompleted = false) }
+        onRefresh = {
+            runBlocking { store.updateData { it?.copy(onboardingCompleted = true) } }
+            tokens("access-2", "refresh-2")
+        }
+
+        assertTrue(api.getMe() is NetworkResult.Success)
+        assertEquals(refreshed, store.value)
+        assertEquals(1, refreshCount())
+    }
+
+    @Test
     fun `a request is not repeated as another user`() = runBlocking {
         val other = Session("user-2", "access-2", "refresh-9", onboardingCompleted = true)
         onRefresh = {
