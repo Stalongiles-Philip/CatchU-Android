@@ -60,7 +60,7 @@ class SignInViewModel @Inject constructor(
 
     private suspend fun exchange(method: SignInMethod, token: String) {
         try {
-            when (val result = signIn(method, token)) {
+            when (val result = fetchSession(method, token)) {
                 // Stays busy until the screen goes away, so a second tap cannot start another sign-in.
                 is NetworkResult.Success -> sessionRepository.signIn(result.data)
                 is NetworkResult.HttpError -> {
@@ -77,7 +77,7 @@ class SignInViewModel @Inject constructor(
         }
     }
 
-    private suspend fun signIn(method: SignInMethod, token: String): NetworkResult<AuthSession> = when (method) {
+    private suspend fun fetchSession(method: SignInMethod, token: String): NetworkResult<AuthSession> = when (method) {
         SignInMethod.Google -> api.signInWithGoogle(GoogleSignInRequest(idToken = token))
         SignInMethod.Facebook -> api.signInWithFacebook(FacebookSignInRequest(accessToken = token))
     }
