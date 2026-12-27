@@ -57,7 +57,9 @@ Google and Facebook users go through the same steps 5 to 8. They can also verify
 ## How the work is organised
 - **Module branches.** Each module gets a branch `module/<name>` in each repo where it has work. The branch is created when the module's first piece of work starts.
 - **Where branches start.** New work is cut from the branch you are on, normally the module branch, not from `main`. If that branch is missing work or carries unrelated commits, stop and check first.
+- **Work branches.** Each piece of work gets a short branch named `<module>/<what-it-does>`, for example `auth/hide-phone-button`. Its PR merges it into the module branch, and then the branch is deleted. There are no `feat/` or day-numbered branches, so every finished piece of work is in a module branch.
 - **Pull requests.** Most PRs merge into their module branch. Titles name the module, for example `[Profile] Delete account`. When a feature in a module is finished, one PR merges the module branch into `main`, so `main`, Graphify and Play builds include it.
+- **Merging into `main`.** Use **Create a merge commit**, not squash or rebase, and keep the module branch afterwards. A squashed module branch no longer matches `main`, so its next PR would show the old changes again.
 - **Contract first.** A module that adds or changes endpoints updates the contract first: `docs/api/openapi.yaml` in CatchU-Android and `contract/openapi.yaml` in CatchU-Backend. Then it updates the fake backend of the `mock` flavor, then the real server.
 - **Checks before a PR.**
   - Android: `./gradlew ktlintCheck detekt lintMockDebug testMockDebugUnitTest testProdDebugUnitTest`
@@ -96,11 +98,10 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
 - Backend: a paid Render instance before testers use the app. The free one sleeps after 15 minutes, and the app's first request then times out. The free database expires on 20 January 2027.
 
 ### auth
-**Done:** Google and Facebook sign-in in both repos (backend: PR #3\*). Sessions with single-use refresh tokens, and sign out. Sign out everywhere on the backend. Setup notes.
+**Done:** Google and Facebook sign-in in both repos (backend: PR #3\*). Sessions with single-use refresh tokens, and sign out. Sign out everywhere on the backend. Setup notes. `prod` builds leave out "Continue with phone number" until phone sign-in works (Android: PR #14\*).
 
 **Left**
 - Android: the Welcome screen. The login screen in the storyboard's style, with Terms of Service and Privacy Policy links. A mobile number screen with country code and validation. An OTP screen with 6 digits and a resend countdown.
-- Android, now: hide "Continue with phone number" in `prod` builds until phone sign-in works. Today it sends a made-up code that only the `mock` backend accepts.
 - Backend: phone sign-in (decision 1). Verified numbers are stored as a hash for contact matching. Rate limits per number and per IP.
 - Both: Google and Facebook users can add a verified mobile number to their account (contract change).
 
@@ -179,7 +180,7 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
 - Backend: `PATCH /v1/me` (shared with onboarding), photo upload, and linking sign-in methods. Deleting an account must also delete the new data: locations, availability, contact hashes, pings, devices, and community content as decision 9 says.
 
 ### release
-**Done:** branded splash, R8, new app icon (not committed yet), prod builds that point at Render\*, and the privacy policy and account-deletion pages.
+**Done:** branded splash, R8, new app icon\*, prod builds that point at Render\*, and the privacy policy and account-deletion pages.
 
 **Left**
 - Update the privacy policy before any Phase 1 feature ships. Today it says "We do not collect your precise location. We only use the city you pick.", and it says nothing about phone numbers, contacts, photos or reviews. Update the Play Data safety form to match.
@@ -195,7 +196,7 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
 **Left:** keep this plan's status current as modules land.
 
 ## Build order
-1. **Clean up:** create the first module branches (done on 27 December 2026), then move today's open work onto them and into `main`.
+1. **Clean up:** done on 27 December 2026. The module branches hold all open work, and no `feat/` branches are left. Their PRs into `main` are open for review.
 2. **auth:** Welcome, login screen, phone sign-in.
 3. **onboarding:** steps 5 to 8, and `PATCH /v1/me`.
 4. **home:** the dashboard and the new bottom bar. Tiles open their screens as each module lands.
@@ -238,7 +239,7 @@ All are **Proposed**: each is a recommendation that waits for a decision.
 ## Changes from the 40-day plan
 | 40-day plan | Phase 1 |
 |---|---|
-| One PR per day, `feat/dNN-<slug>` branches off `main` | Module branches; new work cut from the current branch |
+| One PR per day, `feat/dNN-<slug>` branches off `main` | Module branches; work branches `<module>/<what-it-does>` cut from the current branch and deleted after merging |
 | Friends who live in your city, then meetings | Nearby friends, availability and places |
 | Onboarding: name, city and photo (Day 8) | Contact sync, location and availability; a name step for phone users |
 | Same-city friends list (Days 13 and 32) | Nearby Contacts, by distance and availability |
