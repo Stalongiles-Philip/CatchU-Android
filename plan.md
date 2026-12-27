@@ -1,368 +1,251 @@
-# CatchU: Android App (from scratch) then Spring Boot Backend, 40-Day Plan
+# Catch U Phase 1 plan: Android app and Spring Boot backend
 
-## Context
-CatchU is a social meetup app:
-1. Users sign in with a mobile number (OTP) or with Google or Facebook.
-2. They grant permission to sync friends from phone contacts, Google and Facebook.
-3. The app shows which of those friends live in the user's city.
-4. Users set up meetings with those friends.
+**Status:** 27 December 2026. This replaces the 40-day plan of 14 December 2026. The scope comes from the Phase 1 storyboard below. Items marked **Proposed** wait for a decision (see [Decisions](#decisions)).
 
-Both the Android app and the backend are built **from scratch**:
-- `CatchU-Prod/CatchU-Android` exists but is empty. Its remote is `git@github.com:Philora/CatchU-Android.git`.
-- `CatchU-Prod/CatchU-Backend` is a new repo.
+## What Catch U is
+Catch U helps people who are new to a city or place connect quickly with nearby friends. It also helps them discover nearby stays, hotels, restaurants and more, using Google Maps.
 
-The main goal is **learning**: Android first (Days 1–20), then the Java Spring backend (Days 21–40). The plan is **contract-first** so the app never waits on a server:
-- Day 3 writes the API as an OpenAPI spec (`openapi.yaml`).
-- Until Day 39 the app runs against a fake in-memory backend (`mock` flavor).
-- The backend then implements the same contract.
-- Day 39 switches the app to the real backend (`prod` flavor).
+Tagline: **People • Places • Always Closer.** The pitch: be in a new place? Catch your people, find nearby places, and feel at home anywhere.
 
-**Decisions:** modular-monolith Spring Boot backend; Docker / self-hosted infra; **one task per day, each ending in one pull request**. The schedule is 20 days for Android and 20 for the backend. The original 20 days only covered the backend, so building the app from scratch doubles it.
+## Design baseline
+This storyboard is the reference for sign-in, onboarding and the core screens. It replaces the 21 December concept. [docs/design/design-doc.md](docs/design/design-doc.md) maps each screen to its module and lists what to fix in the design while building.
 
----
+![Catch U Phase 1 storyboard: sign-in and onboarding in 8 steps, then 7 core screens](docs/design/phase1-storyboard.png)
 
-## Part A: Android app (Days 1–20), repo `CatchU-Android`
+The mockups use an iPhone status bar and lock screen. The Android app follows Material 3 and Android's own notification layout, and keeps its dark theme.
 
-### Android stack
-| Concern | Choice |
+## Phase 1 scope
+
+### Sign-in and onboarding
+| Step | Screen | What happens |
+|---|---|---|
+| 1 | Launch | Splash with the logo and tagline. |
+| 2 | Welcome | Three benefits: find nearby friends and people; discover stays, food and places; get notified when friends are nearby. Then "Get Started". |
+| 3 | Choose login method | Continue with Google, Continue with Facebook, or Continue with Mobile Number. "By continuing, you agree to our Terms of Service & Privacy Policy." |
+| 4 | Login or verification | Google or Facebook account, or a mobile number with country code and a 6-digit OTP with a resend countdown. |
+| 5 | Contact sync | Find which contacts use Catch U. "Sync Contacts" or "Not Now". |
+| 6 | Location access | Show nearby friends, places and stays, and alert when contacts are nearby. "Allow Location" or "Not Now". |
+| 7 | Set availability | Available (open to meet), Busy (not available), Away (in transit or not in the city), or Custom (a time range). |
+| 8 | All set | "Go to Dashboard". |
+
+Google and Facebook users go through the same steps 5 to 8. They can also verify a mobile number, so friends who have their number can find them.
+
+### Core screens
+| Screen | Purpose | Main parts |
+|---|---|---|
+| Dashboard | Central discovery hub | Greeting and current city. Tiles: Nearby Contacts, Nearby Places, Stays & Rooms, Add Place, My Plans & Visits, Saved Places. A "New to this place?" banner. Bottom bar: Home, Map, Add, Activity, Profile. |
+| Nearby Contacts | Find friends and contacts | Filters All, Nearby, My Contacts and Available. Distance and status. Ping or Message. |
+| Nearby Places | Discover stays, restaurants and cafés | Map and list. Filters All, Stays, Restaurants and Cafés. Rating, distance, price level, directions. |
+| Place Details | Photos, ratings and reviews | Photos, rating, amenities. Overview, Reviews and Photos tabs. Good and Bad counts. Add Review. Save. |
+| Add Place | Places that are not on Google Maps | Name, category, address or area, up to 5 photos, what's good, and issues to note. |
+| My Availability | Manage visibility and availability | Status. Share with all synced contacts or selected ones. Live location for 1 hour. Optional schedule. |
+| Friend Nearby notification | Tell users when a friend is near | "Arun is nearby" with distance and status. View on Map, Say Hello. |
+
+### Rules every module follows
+1. Signing in never turns on location sharing.
+2. Contacts are synced only with permission.
+3. Each user chooses which contacts see their availability.
+4. Live location has its own switch, and it always ends (after 1 hour in the design).
+5. Users can add missing places, with photos and community reviews.
+6. Nearby events and hangouts come later, as a separate discovery module.
+
+### Not in Phase 1
+- Events and hangouts.
+- Meetings: create, RSVP, reschedule and time proposals (Days 15–17 and 33–34 of the old plan). The backend's `meeting` package stays as it is.
+- **Proposed:** Google contacts and Facebook friends sync (old Days 12 and 31), and in-app chat.
+
+## How the work is organised
+- **Module branches.** Each module gets a branch `module/<name>` in each repo where it has work. The branch is created when the module's first piece of work starts.
+- **Where branches start.** New work is cut from the branch you are on, normally the module branch, not from `main`. If that branch is missing work or carries unrelated commits, stop and check first.
+- **Pull requests.** Most PRs merge into their module branch. Titles name the module, for example `[Profile] Delete account`. When a feature in a module is finished, one PR merges the module branch into `main`, so `main`, Graphify and Play builds include it.
+- **Contract first.** A module that adds or changes endpoints updates the contract first: `docs/api/openapi.yaml` in CatchU-Android and `contract/openapi.yaml` in CatchU-Backend. Then it updates the fake backend of the `mock` flavor, then the real server.
+- **Checks before a PR.**
+  - Android: `./gradlew ktlintCheck detekt lintMockDebug testMockDebugUnitTest testProdDebugUnitTest`
+  - Backend, in `java-spring`: `./gradlew check`, with JDK 21 and Docker running.
+- **Deploys.** Render deploys the backend from `deploy/render`.
+
+### Modules
+| Module | Android | Backend |
+|---|---|---|
+| `core` (Android), `platform` (backend) | Build, CI, design system, navigation, network, session, splash | Build, CI, Docker, `shared`, Render setup |
+| `auth` | Welcome, login, phone number and OTP screens | `auth`, `signin` |
+| `onboarding` | Steps 5 to 8 | Onboarding state, in `user` |
+| `contacts` | Contacts permission and sync | `contacts` (new) |
+| `location` | Location permission, live location, current city | `location` (new), `city` |
+| `availability` | Availability step, My Availability | `availability` (new) |
+| `home` | Dashboard, bottom bar, Map tab | — |
+| `friends` | Nearby Contacts, Ping | `friends` |
+| `places` | Nearby Places, Place Details, Saved Places, Add Place, reviews | `places` (new) |
+| `notifications` | Push, friend-nearby alerts, Activity tab | `notification` (new) |
+| `profile` (Android), `user` (backend) | Profile, privacy controls, Delete account | `user` |
+| `release` | Store assets, signing, policy pages | `deploy/render` |
+| `docs` | This plan, design and setup docs | README and docs |
+
+## Modules: done and left
+Status on 27 December 2026. A `*` marks work that is done but not on `main` yet.
+
+### core and platform
+**Done**
+- Android: project with `mock` and `prod` flavors, CI, ktlint, detekt, Hilt, an indigo theme with light and dark modes, type-safe navigation, API contract, Retrofit, fake backend, encrypted session, token refresh, splash routing, branded splash with the tagline, R8.
+- Backend: Spring Boot with the Modulith module check, CI, Flyway, Testcontainers, local Postgres, problem-detail errors, Dockerfile\*, live on Render\*.
+
+**Left**
+- Android: new bottom bar with Home, Map, Add, Activity and Profile (today: Friends, Meetings, Profile).
+- Android: Room offline cache, only if lists must work offline. Optional in Phase 1.
+- Backend: geo queries (PostGIS, or plain distance math at first). Photo storage, because Render has none (decision 8). Rate limits. A contract test that compares the server's OpenAPI output with `contract/openapi.yaml`.
+- Backend: a paid Render instance before testers use the app. The free one sleeps after 15 minutes, and the app's first request then times out. The free database expires on 20 January 2027.
+
+### auth
+**Done:** Google and Facebook sign-in in both repos (backend: PR #3\*). Sessions with single-use refresh tokens, and sign out. Sign out everywhere on the backend. Setup notes.
+
+**Left**
+- Android: the Welcome screen. The login screen in the storyboard's style, with Terms of Service and Privacy Policy links. A mobile number screen with country code and validation. An OTP screen with 6 digits and a resend countdown.
+- Android, now: hide "Continue with phone number" in `prod` builds until phone sign-in works. Today it sends a made-up code that only the `mock` backend accepts.
+- Backend: phone sign-in (decision 1). Verified numbers are stored as a hash for contact matching. Rate limits per number and per IP.
+- Both: Google and Facebook users can add a verified mobile number to their account (contract change).
+
+**Needs:** the Google web client ID, the Meta app switched to Live, and decision 1.
+
+### onboarding
+**Done:** routing (a user who has not finished onboarding opens at onboarding), and a placeholder screen.
+
+**Left**
+- Android: steps 5 to 8 as one flow for every sign-in method. "Not Now" never blocks. After a restart, the user continues at the right step. Phone users also enter their name (decision 2).
+- Backend: `PATCH /v1/me` to save the name and that onboarding is finished. A migration that removes the rule that a city is needed to finish onboarding (decision 3).
+- This fixes today's bug: onboarding comes back on every launch, because nothing saves that it is finished.
+
+### contacts
+**Done:** nothing yet. `POST /v1/contacts/sync` and `GET /v1/contacts/sync/status` are already in the contract.
+
+**Left**
+- Android: the contacts permission with an explanation. Read the numbers, convert them to E.164, hash them with SHA-256, and upload them in batches. A weekly re-sync with WorkManager. Sync can be turned on later from Profile.
+- Backend: store the hashes with a server-side HMAC key. Match them against users' verified numbers. Create friend connections in both directions. Match again when a new user verifies their number. Withdrawing consent deletes the uploaded hashes.
+- Phase 1 syncs phone contacts only (decision 4).
+
+### location
+**Done:** nothing yet. The contract has no location endpoints.
+
+**Left**
+- Android: the location permission with an explanation, used only while the app is open. "Share live location for 1 hour" runs a foreground service with a visible notification and stops by itself. The dashboard shows the current city.
+- Backend: each user's last known location, kept for a short time only. Live-sharing sessions with an end time. Nearby search by distance, limited to people allowed to see you (see availability). The nearest city from the `cities` table.
+- Friends see a distance only. They see the exact position only while live location is on (decision 5).
+- No background location in Phase 1. Google Play has to approve it, with a declaration and a video.
+
+### availability
+**Done:** nothing yet.
+
+**Left**
+- Android: the availability step in onboarding, and the My Availability screen. Status, a time range for Custom, an optional schedule, sharing with all synced contacts or selected ones, and the live location switch.
+- Backend: a status per user, with an optional time range and schedule. An audience: all connections, or a chosen list. Friends see the status only if they are in the audience (contract change).
+
+### home
+**Done:** nothing yet. Today the app opens at a Friends tab.
+
+**Left**
+- Android: the dashboard with the greeting, the current city with a city switcher, the six tiles, the "New to this place?" banner, the bell that opens Activity, and the new bottom bar. The Map tab shows friends and places on one map. "Stays & Rooms" opens Nearby Places filtered to stays.
+- "My Plans & Visits" has no screen in the storyboard (decision 10).
+
+### friends
+**Done:** on the backend, the friend connections table and `GET /v1/friends?scope=city|all`. On Android, a placeholder tab.
+
+**Left**
+- Android: Nearby Contacts with the filters All, Nearby, My Contacts and Available. Search. Distance and status. Ping and Message (decision 6). Friend detail, hide and block.
+- Backend: the list sorted by distance and filtered by availability, instead of by city. Hide and block (already in the contract). Pings, which arrive as push notifications (contract change).
+
+### places
+**Done:** nothing yet.
+
+**Left**
+- Android: a Google Maps map and a list, with the filters All, Stays, Restaurants and Cafés. Rating, distance and price level. Directions through the Google Maps app. Place Details with photos, amenities, the Overview, Reviews and Photos tabs, and Good and Bad counts. Add Review. Save with the heart (Saved Places). The Add Place form.
+- Backend: nearby places from the Google Places API, called by the server so the key stays there, and merged with community places. Only Google's place IDs are stored, because Google forbids storing other Places content. Community places, reviews and saved places in our own database. Photo upload, up to 5 per place. Reports for places, reviews and photos. Community places appear after approval (decision 7).
+- Google Play: reviews and photos are user-generated content. Play requires a way to report content and block users, plus published rules (the Terms of Service).
+
+**Needs:** a Google Maps Platform billing account, a Maps SDK key restricted to the app, a Places API key on the server, and photo storage.
+
+### notifications
+**Done:** nothing yet. `POST /v1/me/devices` and `GET /v1/notifications` are already in the contract.
+
+**Left**
+- Android: Firebase Cloud Messaging. Device registration. Notification channels. The notification permission on Android 13 and later. The "friend nearby" notification with View on Map and Say Hello. Ping notifications. The Activity tab with recent notifications.
+- Backend: device tokens and sending through FCM. A "friend nearby" alert when a friend who shares with you comes within a set distance, at most once per friend per day. Pings.
+
+**Needs:** a Firebase project.
+
+### profile and user
+**Done:** `GET /v1/me`. Sign out. Delete account in both repos\* (backend: PR #4).
+
+**Left**
+- Android: show and edit the name and photo. Linked sign-in methods. All privacy controls in one place: contacts sync, location, availability audience and live location. Sign out on every device.
+- Backend: `PATCH /v1/me` (shared with onboarding), photo upload, and linking sign-in methods. Deleting an account must also delete the new data: locations, availability, contact hashes, pings, devices, and community content as decision 9 says.
+
+### release
+**Done:** branded splash, R8, new app icon (not committed yet), prod builds that point at Render\*, and the privacy policy and account-deletion pages.
+
+**Left**
+- Update the privacy policy before any Phase 1 feature ships. Today it says "We do not collect your precise location. We only use the city you pick.", and it says nothing about phone numbers, contacts, photos or reviews. Update the Play Data safety form to match.
+- Write a Terms of Service page. The login screen links to it, and Play needs rules for user content.
+- A release signing key and Play App Signing. A Google sign-in client for the release package `com.catchu.app`.
+- An accessibility and dark-mode check. Compose UI tests for the main journeys on `mock`.
+- Switch the Facebook app to Live in Meta.
+- Play internal testing.
+
+### docs
+**Done:** this plan, the storyboard as the design baseline, the design doc rewritten around it, and the PR template in the module format.
+
+**Left:** keep this plan's status current as modules land.
+
+## Build order
+1. **Clean up:** create the first module branches (done on 27 December 2026), then move today's open work onto them and into `main`.
+2. **auth:** Welcome, login screen, phone sign-in.
+3. **onboarding:** steps 5 to 8, and `PATCH /v1/me`.
+4. **home:** the dashboard and the new bottom bar. Tiles open their screens as each module lands.
+5. **contacts:** sync and matching.
+6. **location** and **availability:** both are needed before friends can be shown as nearby.
+7. **friends:** Nearby Contacts and Ping.
+8. **places:** nearby places, details and saved places first; then Add Place, reviews and photos.
+9. **notifications:** push, pings, friend-nearby alerts and Activity.
+10. **release:** policy, terms, Data safety, signing, tests, then Play internal testing. Start the policy and the terms early: they must be live before testers get Phase 1.
+
+## Decisions
+All are **Proposed**: each is a recommendation that waits for a decision.
+
+| # | Decision | Recommendation | Needed for |
+|---|---|---|---|
+| 1 | How is the OTP sent? | **Firebase phone sign-in.** Google sends the SMS, so there is no SMS contract and no DLT registration. The backend verifies a Firebase token, as it already does for Google. The alternative, an SMS provider such as MSG91 or Twilio, needs the sender and message template registered on DLT in India. | auth |
+| 2 | Name for phone users | **Ask for it** in a short step. Google and Facebook already provide one. | onboarding |
+| 3 | Is a city required? | **No.** Take it from the location. Users without location pick one with the city switcher. | onboarding |
+| 4 | Where do friends come from? | **Phone contacts only** in Phase 1. Google contacts need Google to verify a sensitive scope. Facebook's friend list needs App Review, and only returns friends who also use the app. | contacts |
+| 5 | What do friends see? | **A distance only**, and the exact position only while live location is on. Location is used only while the app is open. | location |
+| 6 | Ping and Message | **Ping** is one tap that sends "I'm nearby, want to meet?" as a push, limited per friend. **Message** opens WhatsApp or SMS for now; in-app chat comes later. | friends |
+| 7 | Community places | Show them **after you approve them**. Google places come live from Google. | places |
+| 8 | Photo storage | **Firebase Storage**, in the same Firebase project as phone sign-in and push. Otherwise S3 or Cloudflare R2. | places, profile |
+| 9 | Deleted accounts and community content | **Delete their reviews and photos. Keep places they added, without their name.** | profile, places |
+| 10 | "My Plans & Visits" | **Hide it** until Phase 2, together with meetings, events and hangouts. | home |
+| 11 | Spelling of the name | **Catch U** everywhere users see it, as in the storyboard. The app, site and policy say CatchU today. | release |
+
+## Services and accounts
+| Service | Needed for | Status |
+|---|---|---|
+| Google Cloud OAuth clients (Android and web) | Google sign-in | Waiting for the web client ID |
+| Meta app in Live mode | Facebook sign-in for everyone | In Development mode: Facebook answers "App not active" |
+| Firebase project | Phone sign-in, push, photo storage (decisions 1 and 8) | Not created |
+| Google Maps Platform, with billing | Maps and nearby places | Not created |
+| SMS provider with DLT registration | Phone OTP, only if decision 1 goes the other way | Not needed yet |
+| Paid Render instance and database | A server that doesn't sleep, and backups | Free plan; free database expires 20 January 2027 |
+| Terms of Service page | Login screen, user content | Not written |
+| Play Console | Release | In progress |
+
+## Changes from the 40-day plan
+| 40-day plan | Phase 1 |
 |---|---|
-| Language / UI | Kotlin 2.x, Jetpack Compose, Material 3 |
-| Architecture | MVVM with unidirectional data flow (`UiState` + events), repository pattern, single `:app` module packaged by feature |
-| DI | Hilt |
-| Async | Coroutines + Flow (tested with Turbine) |
-| Navigation | Navigation Compose (type-safe routes) |
-| Network | Retrofit + OkHttp + kotlinx.serialization |
-| Local data | Room (cache), DataStore (prefs), Tink/EncryptedSharedPreferences (tokens) |
-| Background | WorkManager (contact sync) |
-| Auth SDKs | Credential Manager (Google), Facebook Login SDK |
-| Phone | libphonenumber-android |
-| Images | Coil (Photo Picker for avatar) |
-| Push | Firebase Cloud Messaging |
-| Testing | JUnit, MockK, Turbine, Compose UI tests |
-| Quality / CI | ktlint, detekt, Android Lint, GitHub Actions |
-| Build | Version catalog (`libs.versions.toml`); flavor dimension `backend` = `mock` / `prod`; build types `debug` / `release` |
+| One PR per day, `feat/dNN-<slug>` branches off `main` | Module branches; new work cut from the current branch |
+| Friends who live in your city, then meetings | Nearby friends, availability and places |
+| Onboarding: name, city and photo (Day 8) | Contact sync, location and availability; a name step for phone users |
+| Same-city friends list (Days 13 and 32) | Nearby Contacts, by distance and availability |
+| Meetings (Days 15–17 and 33–34) | After Phase 1, with events and hangouts |
+| Google and Facebook friend sync (Days 12 and 31) | After Phase 1 (proposed) |
+| Account deletion: soft delete, purge after 30 days (Day 27) | Deleted at once (already built) |
+| A VPS with Docker Compose and Caddy (Day 37) | Render |
+| Room offline cache (Day 9) | Optional |
 
-### Package layout (`com.catchu.app`)
-```
-core/      designsystem, network, database, datastore, session, common (Result, dispatchers)
-feature/   auth, onboarding, consent, sync, friends, meetings, notifications, profile
-navigation/  CatchUNavHost, routes
-```
-The `mock` flavor binds `FakeCatchUApi`, an in-memory implementation with seeded users, friends and meetings. The `prod` flavor binds the Retrofit `CatchUApi`.
-
-### Day 1: Project bootstrap and CI
-- New Compose project (minSdk 26, targetSdk latest) with the version catalog, `mock`/`prod` flavors, ktlint and detekt.
-- `.editorconfig`, README, PR template.
-- GitHub Actions: `assembleMockDebug`, unit tests, lint, detekt.
-- **Learn:** Gradle KTS, build variants, Compose basics.
-- **PR:** `[D01] Bootstrap CatchU Android project + CI`
-
-### Day 2: App skeleton, theme and navigation
-- Hilt setup. Material 3 theme with colors, typography and dark mode.
-- `CatchUNavHost` with these graphs:
-  - Splash
-  - Auth (phone, OTP, social)
-  - Onboarding
-  - Main, with a bottom bar for Friends, Meetings and Profile
-- Placeholder screens and a base `UiState` pattern.
-- **Learn:** Hilt, Navigation Compose, state hoisting.
-- **PR:** `[D02] Hilt, design system, navigation skeleton`
-
-### Day 3: API contract, network layer and fake backend
-- Hand-write `docs/api/openapi.yaml` covering auth, me, cities, consents, contacts sync, friends, meetings, devices and notifications. Endpoints are listed in Part B. This contract is the source of truth for both repos.
-- Retrofit `CatchUApi`, DTOs, OkHttp logging, and a `NetworkResult` error mapper for RFC 7807 problem responses.
-- `FakeCatchUApi` with seeded data and an artificial delay.
-- **Learn:** REST contract design, Retrofit, serialization.
-- **PR:** `[D03] OpenAPI contract, Retrofit layer, in-memory fake backend`
-
-### Day 4: Session management
-- Encrypted token store and `SessionRepository` exposing `Flow<AuthState>`.
-- OkHttp `AuthInterceptor` adds the bearer token. A `TokenAuthenticator` refreshes it on 401.
-- Splash routes the user to Auth, Onboarding or Main.
-- **Learn:** DataStore, interceptors, auth flows.
-- **PR:** `[D04] Secure session storage, token refresh, splash routing`
-
-### Day 5: Phone OTP login
-- Phone screen with country picker and E.164 validation.
-- OTP screen with a 6-digit input, resend countdown and error states.
-- ViewModels with unit tests (MockK + Turbine).
-- **Learn:** form state, ViewModel testing.
-- **PR:** `[D05] Mobile number OTP login screens`
-
-### Day 6: Google Sign-In
-- Credential Manager `GetGoogleIdOption` → ID token → `POST /v1/auth/google`.
-- Google Cloud console setup notes (SHA-1 fingerprints, web client id).
-- **Learn:** Credential Manager, OAuth basics.
-- **PR:** `[D06] Google Sign-In via Credential Manager`
-
-### Day 7: Facebook Login
-- Facebook SDK with `public_profile`, `email` and `user_friends` → access token → `POST /v1/auth/facebook`.
-- Error and cancel handling. Setup notes for the Facebook app id and key hash.
-- **Learn:** third-party SDK integration, Activity Result APIs.
-- **PR:** `[D07] Facebook Login`
-
-### Day 8: Onboarding: profile, city and avatar
-- Name entry and a city search with debounced `GET /v1/cities?query=`.
-- Avatar from the Photo Picker, uploaded to a presigned URL (no-op in `mock`).
-- **Learn:** Flow operators (`debounce`, `flatMapLatest`), the Photo Picker.
-- **PR:** `[D08] Onboarding profile, city picker, avatar upload`
-
-### Day 9: Room and offline-first repositories
-- Room database with entities and DAOs for friends, meetings and notifications.
-- Repositories follow network → Room → UI `Flow`. Migration test setup.
-- **Learn:** Room, single source of truth.
-- **PR:** `[D09] Room cache + offline-first repositories`
-
-### Day 10: Permissions and consent
-- Consent screens per source (Contacts, Google, Facebook) that explain what is uploaded.
-- `READ_CONTACTS` runtime-permission flow with rationale and a "permanently denied" path to settings.
-- `PUT /v1/me/consents/{source}`.
-- **Learn:** runtime permissions, privacy UX.
-- **PR:** `[D10] Sync consent screens + contacts permission flow`
-
-### Day 11: Phone contacts sync
-- Read numbers from `ContactsContract`, normalise them to E.164, SHA-256 hash them, and upload in batches of 1,000 to `POST /v1/contacts/sync`.
-- `ContactSyncWorker` (WorkManager) runs a one-off sync plus a periodic weekly delta sync. Progress UI.
-- **Learn:** ContentResolver, WorkManager, hashing.
-- **PR:** `[D11] Phone contact hashing + WorkManager sync`
-
-### Day 12: Google and Facebook friend sync
-- Google: request the `contacts.readonly` scope through the Identity `AuthorizationClient` and send the server auth code to `POST /v1/contacts/sync/google`.
-- Facebook: send the token to `POST /v1/contacts/sync/facebook`.
-- Sync status screen.
-- **Learn:** incremental OAuth scopes.
-- **PR:** `[D12] Google contacts & Facebook friends sync`
-
-### Day 13: Friends list (same city)
-- Friends tab with "In my city" and "All" filters, Paging 3 with `RemoteMediator` over Room, pull to refresh, and empty, loading and error states.
-- **Learn:** Paging 3, LazyColumn performance.
-- **PR:** `[D13] Same-city friends list with paging`
-
-### Day 14: Friend detail, hide/block and invite
-- Friend detail screen showing sources (contacts, Google, Facebook) and a "Plan a meeting" CTA.
-- Hide and block actions.
-- Invite contacts who aren't on CatchU through the Android share sheet.
-- **Learn:** navigation arguments, intents.
-- **PR:** `[D14] Friend detail, hide/block, invite via share`
-
-### Day 15: Create meeting
-- Form with title, friend multi-select, Material 3 date and time pickers, place name and notes.
-- Validation, then `POST /v1/meetings`.
-- **Learn:** complex form state, pickers, time zones (`java.time`).
-- **PR:** `[D15] Create meeting flow`
-
-### Day 16: Meetings list, detail and RSVP
-- Upcoming and Past tabs.
-- Detail screen with participants and RSVP status. Accept, decline or maybe. The organizer can cancel.
-- **Learn:** optimistic UI updates.
-- **PR:** `[D16] Meetings list, detail, RSVP, cancel`
-
-### Day 17: Reschedule and time proposals
-- The organizer can edit or reschedule.
-- A participant can propose a new time, and the organizer accepts or rejects it.
-- Status chips for each meeting state.
-- **Learn:** modelling state machines in UI.
-- **PR:** `[D17] Reschedule + time proposals`
-
-### Day 18: Push notifications
-- Firebase setup and `FirebaseMessagingService`. Register the device token with `POST /v1/me/devices`.
-- Notification channels. `POST_NOTIFICATIONS` permission on Android 13+.
-- Deep links into meeting detail. In-app notifications list.
-- In `mock`, a debug menu fires local test notifications.
-- **Learn:** FCM, PendingIntents, deep links.
-- **PR:** `[D18] FCM push, deep links, notifications inbox`
-
-### Day 19: Profile and settings
-- View and edit profile, change city.
-- Linked accounts (link Google or Facebook).
-- Manage consents (revoke purges synced data).
-- Logout, logout from all devices, delete account.
-- **Learn:** settings UX, destructive-action confirmations.
-- **PR:** `[D19] Profile, linked accounts, consents, account deletion`
-
-### Day 20: Polish and Android MVP quality gate
-- Accessibility pass (content descriptions, touch targets, font scale) and dark-mode QA.
-- Compose UI tests for the main journeys on `mock`: login → onboarding → sync → friends → create meeting → RSVP.
-- R8/ProGuard rules, release signing config (with secrets in CI) and app icon/splash.
-- **PR:** `[D20] Polish, UI tests, release build — Android MVP on fake backend`
-
----
-
-## Part B: Spring Boot backend (Days 21–40), repo `CatchU-Backend`
-
-### Backend stack
-| Concern | Choice |
-|---|---|
-| Language / framework | Java 21, Spring Boot 3.4, Gradle (Kotlin DSL) |
-| Modularity | Spring Modulith (module verification + domain events) |
-| Data | PostgreSQL 16, Flyway, Spring Data JPA; Redis 7; MinIO (S3) |
-| Security | Spring Security, RS256 JWT access token + rotating refresh token, Bucket4j |
-| Integrations | Google ID-token verifier + People API, Facebook Graph, SMS (MSG91/Twilio behind an interface), Firebase Admin (FCM) |
-| Jobs | `@Scheduled` + ShedLock |
-| Docs / contract | springdoc-openapi, checked against `openapi.yaml` from Day 3 |
-| Tests | JUnit 5, Testcontainers, RestAssured, WireMock |
-| Ops | Docker, Docker Compose, Caddy (TLS), Prometheus + Grafana, GitHub Actions → GHCR |
-
-### Modules (`com.catchu`)
-`shared`, `auth`, `user`, `city`, `consent`, `contacts`, `friends`, `meeting`, `notification`.
-
-Modules interact only through public APIs and events such as `UserRegistered`, `UserCityChanged`, `ConsentRevoked`, `MeetingCreated` and `UserDeleted`.
-
-### Day 21: Backend bootstrap
-- Gradle project with the module packages and the Modulith `verify()` test. Spotless, README.
-- GitHub Actions build and test. Actuator health.
-- Copy `openapi.yaml` from the Android repo; this repo now owns the contract.
-- **Learn:** Spring Boot auto-configuration, project structure.
-- **PR:** `[D21] Bootstrap Spring Boot modular monolith + CI`
-
-### Day 22: Local infrastructure and test harness
-- `docker-compose.yml` with Postgres, Redis and MinIO. Profiles `local`, `test`, `prod`.
-- Flyway baseline, typed `@ConfigurationProperties`, and an `AbstractIntegrationTest` using Testcontainers.
-- **Learn:** Spring profiles, Testcontainers.
-- **PR:** `[D22] Docker Compose infra, Flyway, Testcontainers base`
-
-### Day 23: Core schema and city search
-- Tables:
-  - `users`: phone stored as encrypted value plus a hash
-  - `auth_identities`: provider and subject, unique together
-  - `cities`: seeded from a CSV
-  - `devices`
-- JPA entities and repositories. `GET /v1/cities?query=`.
-- **Learn:** JPA mapping, Flyway migrations.
-- **PR:** `[D23] User, identity, city, device schema + city search`
-
-### Day 24: Security foundation
-- RS256 `JwtService` (15-minute access token). Hashed refresh tokens with family-based reuse detection.
-- Stateless filter chain, `@CurrentUser`, `ProblemDetail` error handler, OpenAPI bearer scheme.
-- `POST /v1/auth/refresh` and `POST /v1/auth/logout`.
-- **Learn:** Spring Security filter chain, JWT.
-- **PR:** `[D24] JWT security, refresh rotation, error model`
-
-### Day 25: Phone OTP authentication
-- `POST /v1/auth/otp/request` and `POST /v1/auth/otp/verify`.
-- OTPs are hashed in Redis with a 5-minute TTL and at most 5 attempts. Bucket4j limits per phone and per IP.
-- `SmsSender` interface with a logging implementation and a real provider adapter.
-- **Learn:** Redis, rate limiting.
-- **PR:** `[D25] Phone OTP authentication`
-
-### Day 26: Google and Facebook login + linking
-- Verify the Google ID token, and the Facebook token through `debug_token`.
-- `POST /v1/me/identities` for linking. Accounts are auto-merged only when the email is verified.
-- WireMock-stubbed provider tests.
-- **Learn:** token verification, external API clients.
-- **PR:** `[D26] Google & Facebook login with identity linking`
-
-### Day 27: Devices, sessions and account deletion
-- `POST/DELETE /v1/me/devices` and logout-all.
-- `DELETE /v1/me` soft-deletes, publishes `UserDeleted`, and a job purges the data after 30 days.
-- **Learn:** domain events, scheduled jobs.
-- **PR:** `[D27] Device registration, logout-all, account deletion`
-
-### Day 28: Profile, city and avatar
-- `GET/PATCH /v1/me` and onboarding flags.
-- MinIO presigned PUT/GET for avatars. Publish `UserCityChanged`.
-- **Learn:** S3 presigned URLs.
-- **PR:** `[D28] Profile, city selection, avatar upload`
-
-### Day 29: Consent
-- `consents` table, `GET /v1/me/consents` and `PUT /v1/me/consents/{source}`.
-- `ConsentRevoked` triggers a purge of that source's identifiers. Sync endpoints check consent.
-- **Learn:** privacy by design.
-- **PR:** `[D29] Per-source sync consent with revoke-and-purge`
-
-### Day 30: Phone contacts matching
-- `POST /v1/contacts/sync` ingests hashes and applies a server-side HMAC with a secret pepper. Stored in `contact_identifiers`.
-- Match against `users.phone_hash`. On `UserRegistered`, match retroactively.
-- **Learn:** batch inserts, indexing, event listeners.
-- **PR:** `[D30] Hashed phone-contact sync and matching`
-
-### Day 31: Google and Facebook sync
-- Exchange the Google server auth code, page through People API connections, hash the results, then discard the token.
-- Facebook `/me/friends` returns app-scoped ids, matched through identities.
-- `GET /v1/contacts/sync/status`.
-- **Learn:** OAuth code exchange, pagination.
-- **PR:** `[D31] Google People & Facebook friends sync`
-
-### Day 32: Friends graph
-- `connections` table, created in both directions from matches.
-- `GET /v1/friends?scope=city|all&cursor=` with cursor pagination.
-- Hide and block. Blocking applies in both directions.
-- **Learn:** keyset pagination, query design.
-- **PR:** `[D32] Connections graph and same-city friends API`
-
-### Day 33: Meetings core
-- `meetings` and `meeting_participants` tables.
-- Create (invitees must be connections), get, list upcoming/past, and cancel.
-- Publish `MeetingCreated`.
-- **Learn:** aggregate design, validation.
-- **PR:** `[D33] Meetings create/list/get/cancel`
-
-### Day 34: RSVP, reschedule and state machine
-- RSVP endpoint. Reschedule resets RSVPs.
-- Time proposals.
-- States: PROPOSED → CONFIRMED → COMPLETED/CANCELLED. Auto-complete job. Optimistic locking with `@Version`.
-- **Learn:** state machines, concurrency control.
-- **PR:** `[D34] RSVP, reschedule, proposals, meeting lifecycle`
-
-### Day 35: Notifications
-- Transactional outbox via `@ApplicationModuleListener`. FCM dispatcher with retries and invalid-token cleanup.
-- Events: invite, RSVP, reschedule, cancel, "friend joined in your city".
-- Reminders 24 hours and 1 hour before a meeting, guarded by ShedLock. `GET /v1/notifications`.
-- **Learn:** outbox pattern, distributed locking.
-- **PR:** `[D35] FCM notifications via outbox + reminders`
-
-### Day 36: Security and privacy hardening
-- Global and per-endpoint rate limits. Bean Validation everywhere.
-- AES-GCM encryption of PII. Audit log, security headers, CORS.
-- OWASP dependency-check and Trivy in CI.
-- **Learn:** application security basics.
-- **PR:** `[D36] Rate limiting, PII encryption, audit log, security scans`
-
-### Day 37: Deployment and observability
-- Multi-stage `Dockerfile` (non-root).
-- `deploy/docker-compose.prod.yml`: app ×2, Postgres, Redis, MinIO, Caddy for TLS.
-- Prometheus and Grafana, JSON logs, nightly `pg_dump` backups.
-- Deploy pipeline: build, push to GHCR, then SSH `compose up -d`.
-- **Learn:** containers, reverse proxies, metrics.
-- **PR:** `[D37] Production compose, TLS, monitoring, backups, deploy pipeline`
-
-### Day 38: Contract conformance and staging
-- CI test that diffs the springdoc output against `openapi.yaml` and fixes any drift.
-- Seed script for demo users and cities. Staging deployment live.
-- **Learn:** contract testing.
-- **PR:** `[D38] OpenAPI contract conformance + staging environment`
-
-### Day 39: Switch the Android app to the real backend
-- In the **CatchU-Android** repo, the `prod` flavor gets its base URL per build type (local emulator `10.0.2.2`, staging).
-- Fix integration gaps. Confirm the real OTP, Google, Facebook and FCM flows on a device.
-- **PR (CatchU-Android):** `[D39] Wire prod flavor to CatchU backend`
-
-### Day 40: End-to-end validation and go-live
-- E2E suite on staging: two users sign up and sync each other, then see each other as same-city friends, then run meeting invite → RSVP → reminder push.
-- k6 smoke and load test for login, sync (1,000 contacts) and friends, with p95 recorded.
-- Runbook covering deploy, rollback, backup restore and key rotation. Play Store internal-testing release.
-- **PR:** `[D40] E2E suite, load test, runbook, go-live checklist`
-
----
-
-## Daily PR workflow
-1. Branch `feat/dNN-<slug>` off `main` in the relevant repo.
-2. Implement the scope with tests.
-   - Android: `./gradlew lintMockDebug detekt testMockDebugUnitTest`
-   - Backend: `./gradlew check`
-3. Open a PR titled `[DNN] <title>`. The description covers the scope, any API/contract changes, screenshots for UI work, and how to test.
-4. CI must be green. Merge before starting the next day.
-
-## Verification
-- **Android (Days 1–20):** every flow is demoable on the `mock` flavor in an emulator. Day 20 Compose UI tests cover the full journey.
-- **Backend (Days 21–38):** Testcontainers integration tests run for every endpoint. Manually exercise it through Swagger UI (`/swagger-ui.html`) on `docker compose up` + `bootRun`; OTP codes appear in the logging SMS sender. The Day 38 contract test keeps the app and the server in sync.
-- **End to end (Days 39–40):** run the `prod` flavor on a physical device against staging, plus the E2E suite and the k6 results.
-
-## Prerequisites
-- **Before Day 6:** a Google Cloud OAuth client (Android + web).
-- **Before Day 7:** a Facebook developer app.
-- **Before Day 18:** a Firebase project with `google-services.json`.
-- **Before Day 21:** create the GitHub repo `Philora/CatchU-Backend`.
-- **Before Day 25:** an SMS provider account.
-- **Before Day 37:** a VPS and DNS for staging and production.
-- **Before Day 40:** a Play Console account.
+Kept from the 40-day plan: contract first with the `mock` flavor, Spring Modulith modules, consent before any sync, push notifications, account deletion, and the privacy policy.

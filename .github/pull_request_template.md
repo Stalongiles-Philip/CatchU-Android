@@ -1,7 +1,7 @@
-## [DNN] Title
+## [Module] Title
 
 ### Scope
-<!-- What this PR does, mapped to the day in plan.md. -->
+<!-- What this PR does, and which part of its module in plan.md it covers. -->
 
 ### API / contract changes
 <!-- Changes to docs/api/openapi.yaml, or "None". -->
@@ -10,10 +10,11 @@
 <!-- UI work only: before/after, light and dark. -->
 
 ### How to test
-- [ ] `./gradlew lintMockDebug detekt testMockDebugUnitTest`
+- [ ] `./gradlew ktlintCheck detekt lintMockDebug testMockDebugUnitTest testProdDebugUnitTest`
 - [ ] Manual steps:
 
 ### Checklist
-- [ ] Branch is `feat/dNN-<slug>` off `main`
+- [ ] Branch cut from the current module branch, not from `main`
+- [ ] PR targets `module/<name>`, or `main` when it merges a finished module
 - [ ] Tests added or updated
 - [ ] CI green

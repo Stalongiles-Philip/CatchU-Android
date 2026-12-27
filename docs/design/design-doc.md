@@ -1,120 +1,79 @@
-# CatchU UI design, checked against the plan
+# Catch U UI design: Phase 1 storyboard
 
-This document holds the UI concept for CatchU and compares each screen with the 40-day plan in [plan.md](../../plan.md) and the API contract in [openapi.yaml](../api/openapi.yaml).
+This document describes the Phase 1 design of Catch U. It maps each screen to the modules in [plan.md](../../plan.md) and to the API contract in [openapi.yaml](../api/openapi.yaml).
 
-**Status:** draft, 21 December 2026. Nothing in the plan or the contract has been changed yet; that waits for the [open decisions](#open-decisions).
+**Status:** 27 December 2026. The Phase 1 storyboard below is the design baseline for sign-in, onboarding and the core screens. It replaces the 21 December concept that this document reviewed before (see [History](#history)).
 
-![CatchU UI concept with 13 screens, from the splash screen to social sharing](catchu-ui-concept.png)
+![Catch U Phase 1 storyboard: sign-in and onboarding in 8 steps, then 7 core screens](phase1-storyboard.png)
 
-## Result
+## What the storyboard settles
+The 21 December review left six decisions open. The storyboard answers most of them.
 
-The design and the plan describe two different products that share a foundation.
-
-| | Main idea | Bottom bar |
+| # | Decision from 21 December | Answer in Phase 1 |
 |---|---|---|
-| **Plan** | See which friends live in your city, and set up meetings with them | Friends, Meetings, Profile |
-| **Design** | Arrive somewhere new, see friends near you on a map, and find places to stay and eat | Nearby, Places, Friends, Stays, More |
-
-- Of the 13 screens, **6 are partly in the plan** and **7 are not in it**. None matches completely.
-- **Meetings (Days 15–17) do not appear in the design at all**, although they are the plan's main feature.
-- **Location and places do not appear in the plan or the contract at all**, although the design is built on them.
-- Sign-in, profile, friend sync and the friends list are needed either way, so **Day 5 can start before the larger decisions are made**.
+| 1 | What is the app about? | Nearby friends, availability and places. Meetings come after Phase 1, together with events and hangouts. |
+| 2 | Keep phone sign-in? | Yes: "Continue with Mobile Number", with a 6-digit OTP. |
+| 3 | Offer Instagram sign-in? | No. The storyboard has Google, Facebook and mobile number only. |
+| 4 | Is the city still required? | The storyboard does not ask for one. Proposed: no, the city comes from the location ([plan decision 3](../../plan.md#decisions)). |
+| 5 | How is location shared? | Signing in never shares it. Availability is shared per contact. Live location has its own 1-hour switch. Proposed: friends see a distance only ([plan decision 5](../../plan.md#decisions)). |
+| 6 | Colours, name and tagline? | Blue-violet, and "People • Places • Always Closer". The app already uses both. Proposed spelling: Catch U ([plan decision 11](../../plan.md#decisions)). |
 
 ## Screen by screen
+| # | Screen | Module | Notes |
+|---|---|---|---|
+| 1 | Launch | core | The branded splash with the tagline exists. Compare its artwork with the storyboard. |
+| 2 | Welcome | auth | New: one page with three benefits and "Get Started". |
+| 3 | Choose login method | auth | Google and Facebook work. The phone button waits for phone sign-in. The Terms of Service link needs a page. |
+| 4 | Login or verification | auth | OTP screen with 6 digits and a resend countdown. |
+| – | Your name | onboarding | Not in the storyboard. Phone users only ([plan decision 2](../../plan.md#decisions)). |
+| 5 | Contact sync | onboarding, contacts | Explains what is uploaded. "Not Now" skips it. |
+| 6 | Location access | onboarding, location | Explains who can see you, and that location is used only while the app is open. |
+| 7 | Set availability | onboarding, availability | Custom needs a time-range picker. |
+| 8 | All set | onboarding | See problem 1. |
+| 9 | Dashboard | home | New bottom bar: Home, Map, Add, Activity, Profile. "My Plans & Visits" waits for Phase 2 ([plan decision 10](../../plan.md#decisions)). |
+| 10 | Nearby Contacts | friends | Filters All, Nearby, My Contacts and Available. Ping and Message ([plan decision 6](../../plan.md#decisions)). |
+| 11 | Nearby Places | places | Google places come live from Google, with attribution, next to community places. |
+| 12 | Place Details | places | The Good and Bad counts and the reviews are community reviews. See problem 4. |
+| 13 | Add Place | places | Community places appear after approval ([plan decision 7](../../plan.md#decisions)). |
+| 14 | My Availability | availability, location | Share with all synced contacts or selected ones. Live location for 1 hour. Optional schedule. |
+| 15 | Friend Nearby notification | notifications | See problem 2. |
 
-| # | Design screen | In the plan? | Plan days | What is different |
-|---|---|---|---|---|
-| 1 | Splash | Partly | 2, 4, 20 | It works, but shows only text. The artwork, logo and tagline are new. |
-| 2 | Welcome / Intro | No | – | A four-page introduction before sign-in. |
-| 3 | Social Login | Partly | 5, 6, 7 | Google and Facebook match. Instagram is not in the plan. **Phone sign-in is in the plan but missing from the design.** |
-| 4 | Permissions (location) | No | – | The plan asks for contacts (Day 10), never for location. |
-| 5 | Profile Setup | Partly | 8 | Name and photo match. Status and the 100-character note are new. **City is missing from the design**, and the design lets users skip this step. |
-| 6 | Onboarding Complete | No | – | A closing screen without new data. |
-| 7 | Dashboard (map) | No | – | Map with friends, search, and a "People Nearby" strip. |
-| 8 | Nearby Friends | Partly | 13, 14 | The list and Invite match. Distance, Ping, Message and the filters are new. The plan filters by "In my city" and "All". |
-| 9 | Nearby Places | No | – | Hotels, restaurants and stays on a map and in a list. |
-| 10 | Add a Place | No | – | Places added by users, reviewed before they appear. |
-| 11 | Place Details | No | – | Photos, reviews, prices, directions, saved places and community notes. |
-| 12 | Friend Nearby Notification | Partly | 18, 35 | Push notifications are planned. This trigger is not: the closest one is "friend joined in your city". |
-| 13 | Social Sharing | Partly | 14 | The share sheet is planned, for invites. Sharing a live location through a link is new. |
+## Problems in the storyboard
+They are small, and can be solved while each module is built.
 
-## In the plan, but not in the design
-
-These need a design, or a decision to drop them.
-
-| Feature | Plan days | Note |
-|---|---|---|
-| Phone number and OTP sign-in | 5, 25 | Friend matching depends on it. See [decision 2](#open-decisions). |
-| City search | 8, 28 | The contract treats onboarding as complete only when name and city are set. |
-| Consent for contacts, Google and Facebook sync, and sync status | 10–12, 29–31 | The design has a "Contacts" filter, but no screen that asks for contacts. |
-| Friend detail, hide and block | 14, 32 | More important once friends can see each other's location. |
-| Create, answer, reschedule and cancel meetings | 15–17, 33–34 | |
-| Notification inbox | 18, 35 | |
-| Profile, linked accounts, consents, sign out, delete account | 19, 27 | Possibly meant for the "More" tab. |
+1. **"All set" can be untrue.** It says "contacts are synced" even when the user tapped "Not Now". The text should follow what the user chose.
+2. **"View on Map" needs a position.** Under plan decision 5, friends see an exact position only while live location is on. For anyone else, the notification should open Nearby Contacts instead.
+3. **Not everyone has a distance.** Only friends who share their location with you can show one. Everyone else appears without a distance.
+4. **"Add This Place" is not defined** on Place Details. It could mean save the place, add it to plans, or suggest a correction.
+5. **The Activity tab has no screen.** Proposed: recent pings and notifications.
+6. **When Message replaces Ping is not defined.** In the storyboard, only the friend who is Away gets Message.
+7. **Ping is still not defined** in the storyboard. Plan decision 6 proposes a push nudge, limited per friend.
+8. **iPhone status bar and lock screen.** The Android app follows Material 3 and the system's notification layout. The storyboard has no dark mockups; the app keeps its dark theme.
 
 ## Look and wording
-
-| | App today | Design |
+| | App today | Storyboard |
 |---|---|---|
-| Main colour | Coral (`#AE3A1F`) | Blue-violet |
+| Main colour | Indigo (`#4040F3`), with light and dark themes | Blue-violet |
 | Name | CatchU | Catch U |
-| Tagline | Meet the friends who live in your city. | People • Places • Always Closer |
+| Tagline | People • Places • Always Closer | People • Places • Always Closer |
 
-The mockups use an iPhone status bar and lock screen. The Android version will follow Material 3 and the system's own notification layout. The design has no dark mode, which the plan requires.
-
-## Problems in the design itself
-
-1. **Distances for people who cannot be located.** Jeba ("On WhatsApp"), Rohit ("On Instagram") and Christy ("Not on App") each show a distance. The app only knows the location of CatchU users who share it. Others should appear without one.
-2. **"On WhatsApp" and "On Instagram" have no source.** The plan syncs phone contacts, Google and Facebook only.
-3. **Nobody agrees to be seen.** The location screen explains finding friends, but not that friends will see you. Users need a clear choice of who sees them, how precisely, and a way to switch it off.
-4. **The privacy text on the login screen would be untrue.** It says "We do not store your social account details". The plan stores the provider's user id and the email address.
-5. **Stays is both a tab and a filter** inside Places.
-6. **Ping is not defined.** It could be a notification, a message or a meeting request.
+The colours and the tagline already match. Only the spelling of the name differs.
 
 ## Limits set by other services
-
-Checked on 21 December 2026.
+Checked on 21 December 2026. They still apply to Phase 1.
 
 | Feature | Limit | Consequence |
 |---|---|---|
-| Continue with Instagram | Meta [shut down](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api) the consumer Instagram API on 4 December 2024. Its replacement is for professional accounts. | Leave it out. |
-| Friend-nearby alerts while the app is closed | Google Play [must approve](https://support.google.com/googleplay/android-developer/answer/9799150?hl=en) background location. It asks for a declaration, a video, an in-app disclosure and a privacy policy. | Start with location only while the app is open. |
+| Friend-nearby alerts while the app is closed | Google Play [must approve](https://support.google.com/googleplay/android-developer/answer/9799150?hl=en) background location. It asks for a declaration, a video, an in-app disclosure and a privacy policy. | Location only while the app is open, plus live location for 1 hour. |
 | Hotels and restaurants from Google | Google [forbids storing](https://developers.google.com/maps/documentation/places/web-service/policies) Places content, except place ids, and requires attribution. | Load details live. Keep community places in our own database, separate from Google's. |
-| Facebook friends | Facebook [returns only friends](https://developers.facebook.com/docs/graph-api/reference/user/friends/) who also use the app. | Phone contacts will find most friends. |
+| Facebook friends | Facebook [returns only friends](https://developers.facebook.com/docs/graph-api/reference/user/friends/) who also use the app. | Phone contacts find most friends. |
+| Continue with Instagram | Meta [shut down](https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api) the consumer Instagram API on 4 December 2024. | Not in Phase 1. |
 
-Still to check: whether `user_friends` needs Facebook's App Review, whether Google provides nightly hotel prices, and what Google Maps and Places cost at the expected usage.
+Still to check: whether Google provides nightly hotel prices, and what Google Maps and Places cost at the expected usage.
 
 ## Open decisions
+The 11 decisions in [plan.md](../../plan.md#decisions) cover the product questions. The design questions still open are problems 4, 5 and 6 above.
 
-| # | Decision | Recommendation | Needed before |
-|---|---|---|---|
-| 1 | What is the app about: meetings, nearby friends and places, or both? | **Both, in stages.** Finish the shared foundation, add nearby friends, then places. Keep meetings, and let users pick a place for one. | Day 13 |
-| 2 | Keep phone sign-in? | **Yes.** Add "Continue with phone" to the login screen. Contacts are matched by phone number, so users without one cannot be found that way. | Day 5 |
-| 3 | Offer Instagram sign-in? | **No**, for the reason above. | Day 6 |
-| 4 | Is city still required? | **Yes**, but suggest it from the location. It keeps the app useful for people who refuse location access. | Day 8 |
-| 5 | How is location shared? | Off until the user turns it on, friends only, approximate distance, and only while the app is open. | Contract change for location |
-| 6 | Switch to the design's colours, name and tagline? | **Yes** to colours and tagline. Choose one spelling of the name. | Day 5, to avoid restyling screens later |
-
-## Plan changes if the recommendations are accepted
-
-**Changes to existing days**
-
-| Day | Change |
-|---|---|
-| 5 | New colours. One login screen with phone, Google and Facebook. |
-| 8 | Add status and short note to the profile (contract change). Suggest the city from the location. |
-| 10 | Add the location permission next to the contacts permission, including who can see you. |
-| 13 | Add the Nearby filter and distances. |
-| 14 | Add Ping, once it is defined. |
-| 18, 35 | Add a "friend nearby" notification type (contract change). |
-| 20 | Add the splash artwork, app icon, welcome pages and "You're all set". |
-
-**New pull requests, not in the plan today**
-
-| Stage | Android | Backend |
-|---|---|---|
-| Nearby friends | Location sharing and visibility settings; map dashboard | Location storage with expiry; nearby search |
-| Places | Nearby places; place details and saved places | Google Places access; saved places |
-| Community and sharing | Add a place; share live location | Community places with review; expiring share links |
-
-The contract has no location, place, ping or live-sharing endpoints. Following the plan's contract-first rule, each stage starts by adding its endpoints to `openapi.yaml`.
+## History
+- **21 December 2026:** this document reviewed an earlier 13-screen concept ([catchu-ui-concept.png](catchu-ui-concept.png)) against the 40-day plan. That concept had Instagram sign-in, a profile setup with a status and a note, and sharing a live location through a link.
+- **27 December 2026:** the Phase 1 storyboard replaced it, and plan.md was rewritten to follow it.
