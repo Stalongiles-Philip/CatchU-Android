@@ -33,17 +33,17 @@ class PlaceholderSignInViewModel @Inject constructor(
     private val _failed = MutableStateFlow(false)
     val failed: StateFlow<Boolean> = _failed.asStateFlow()
 
-    private var signIn: Job? = null
+    private var signInJob: Job? = null
 
-    fun signInWithPhone(phoneNumber: String) = signIn {
+    fun signInWithPhone(phoneNumber: String) = launchSignIn {
         api.requestOtp(OtpRequest(phoneNumber))
         api.verifyOtp(VerifyOtpRequest(phoneNumber, FAKE_OTP))
     }
 
-    private fun signIn(request: suspend () -> NetworkResult<AuthSession>) {
-        if (signIn?.isActive == true) return
+    private fun launchSignIn(request: suspend () -> NetworkResult<AuthSession>) {
+        if (signInJob?.isActive == true) return
         _failed.value = false
-        signIn = viewModelScope.launch {
+        signInJob = viewModelScope.launch {
             _failed.value = try {
                 val result = request()
                 if (result is NetworkResult.Success) sessionRepository.signIn(result.data)
