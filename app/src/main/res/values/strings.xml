@@ -43,11 +43,8 @@
     <string name="auth_phone_send_code">Send OTP</string>
     <string name="auth_phone_sending">Sending OTP…</string>
     <string name="auth_phone_send_failed">Couldn\'t send the OTP. Please try again.</string>
-    <!-- %1$d is a number of seconds. -->
-    <plurals name="auth_phone_wait">
-        <item quantity="one">Please wait %1$d second before asking for another OTP.</item>
-        <item quantity="other">Please wait %1$d seconds before asking for another OTP.</item>
-    </plurals>
+    <string name="auth_phone_too_many">Too many tries from this phone. Please wait a while and try again.</string>
+    <string name="auth_phone_rejected">CatchU couldn\'t confirm your mobile number. Please ask for a new OTP and try again.</string>
     <string name="auth_phone_unavailable">Signing in with a mobile number isn\'t available yet. Please continue with Google or Facebook.</string>
     <string name="country_india">India</string>
     <string name="country_uae">United Arab Emirates</string>
@@ -66,9 +63,8 @@
     <string name="auth_otp_verify">Verify &amp; Continue</string>
     <string name="auth_otp_invalid">That OTP isn\'t right. Please check it and try again.</string>
     <string name="auth_otp_expired">This OTP has expired. Tap Resend OTP to get a new one.</string>
-    <string name="auth_otp_attempts_exceeded">Too many wrong tries. Tap Resend OTP to get a new one.</string>
     <string name="auth_otp_failed">Couldn\'t check the OTP. Please try again.</string>
-    <!-- Empty: only the mock build, whose fake server takes one fixed code, shows a hint. -->
+    <!-- Empty: only the mock build, which takes one fixed code and sends no SMS, shows a hint. -->
     <string name="auth_otp_demo_hint" translatable="false"></string>
 
     <string name="onboarding_title">Your profile</string>

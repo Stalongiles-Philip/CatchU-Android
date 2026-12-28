@@ -3,9 +3,8 @@ package com.catchu.app.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.catchu.app.core.common.ui.UiText
-import com.catchu.app.core.network.CatchUApi
-import com.catchu.app.core.network.NetworkResult
-import com.catchu.app.core.network.model.OtpRequest
+import com.catchu.app.feature.auth.phone.PhoneVerifier
+import com.catchu.app.feature.auth.phone.SendCodeResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,9 +32,15 @@ data class PhoneNumberUiState(
     val canSend: Boolean get() = isValid && !sending
 }
 
-/** The mobile number step of phone sign-in: checks the number and asks the server to text a code to it. */
+/**
+ * The mobile number step of phone sign-in: checks the number and has [PhoneVerifier] text a code to it. If the phone
+ * confirms the number at once, it signs in without a code.
+ */
 @HiltViewModel
-class PhoneNumberViewModel @Inject constructor(private val api: CatchUApi) : ViewModel() {
+class PhoneNumberViewModel @Inject constructor(
+    private val phoneVerifier: PhoneVerifier,
+    private val phoneSignIn: PhoneSignIn
+) : ViewModel() {
     private val _uiState = MutableStateFlow(PhoneNumberUiState())
     val uiState: StateFlow<PhoneNumberUiState> = _uiState.asStateFlow()
 
@@ -58,13 +63,16 @@ class PhoneNumberViewModel @Inject constructor(private val api: CatchUApi) : Vie
         val phoneNumber = state.country.toE164(state.nationalNumber)
         _uiState.update { it.copy(sending = true, error = null) }
         viewModelScope.launch {
-            val result = api.requestOtp(OtpRequest(phoneNumber))
-            _uiState.update {
-                when (result) {
-                    is NetworkResult.Success ->
-                        it.copy(sending = false, codeSent = CodeSent(phoneNumber, result.data.resendAfterSeconds))
-                    is NetworkResult.Failure -> it.copy(sending = false, error = result.toCodeRequestError())
+            when (val result = phoneVerifier.sendCode(phoneNumber)) {
+                is SendCodeResult.CodeSent -> _uiState.update {
+                    it.copy(sending = false, codeSent = CodeSent(phoneNumber, result.resendAfterSeconds))
                 }
+                is SendCodeResult.Verified -> when (val signIn = phoneSignIn.signIn(result.proof)) {
+                    // Stays busy until the screen goes away, so a second tap cannot sign in twice.
+                    PhoneSignInResult.SignedIn -> Unit
+                    is PhoneSignInResult.Failed -> fail(signIn.error)
+                }
+                is SendCodeResult.Failed -> fail(result.reason.toSendError())
             }
         }
     }
@@ -72,5 +80,9 @@ class PhoneNumberViewModel @Inject constructor(private val api: CatchUApi) : Vie
     /** The screen has moved on to the code. */
     fun onCodeSentHandled() {
         _uiState.update { it.copy(codeSent = null) }
+    }
+
+    private fun fail(error: UiText) {
+        _uiState.update { it.copy(sending = false, error = error) }
     }
 }

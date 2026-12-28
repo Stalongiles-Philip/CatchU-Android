@@ -4,13 +4,19 @@ import com.catchu.app.R
 import com.catchu.app.core.common.ui.UiText
 import com.catchu.app.core.network.CatchUApi
 import com.catchu.app.core.network.NetworkResult
-import com.catchu.app.core.network.model.OtpChallenge
-import com.catchu.app.core.network.model.OtpRequest
-import com.catchu.app.core.network.model.ProblemCode
-import com.catchu.app.core.network.model.ProblemDetail
+import com.catchu.app.core.network.model.AuthSession
+import com.catchu.app.core.network.model.IdentityProvider
+import com.catchu.app.core.network.model.PhoneSignInRequest
+import com.catchu.app.core.network.model.TokenPair
+import com.catchu.app.core.network.model.User
+import com.catchu.app.core.session.DefaultSessionRepository
+import com.catchu.app.core.session.Session
+import com.catchu.app.feature.auth.phone.PhoneFailure
+import com.catchu.app.feature.auth.phone.SendCodeResult
+import com.catchu.app.testing.InMemoryDataStore
 import com.catchu.app.testing.MainDispatcherRule
+import com.catchu.app.testing.ScriptedPhoneVerifier
 import com.catchu.app.testing.unusedApi
-import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -26,17 +32,19 @@ class PhoneNumberViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val requested = mutableListOf<String>()
-    private var answer: NetworkResult<OtpChallenge> = NetworkResult.Success(OtpChallenge(300, resendAfterSeconds = 30))
+    private val store = InMemoryDataStore<Session?>(null)
+    private val verifier = ScriptedPhoneVerifier()
+    private val signIns = mutableListOf<String>()
+    private var signInAnswer: NetworkResult<AuthSession> = NetworkResult.Success(authSession)
 
     private val api = object : CatchUApi by unusedApi() {
-        override suspend fun requestOtp(request: OtpRequest): NetworkResult<OtpChallenge> {
-            requested += request.phoneNumber
-            return answer
+        override suspend fun signInWithPhone(request: PhoneSignInRequest): NetworkResult<AuthSession> {
+            signIns += request.idToken
+            return signInAnswer
         }
     }
 
-    private val viewModel = PhoneNumberViewModel(api)
+    private val viewModel = PhoneNumberViewModel(verifier, PhoneSignIn(api, DefaultSessionRepository(store, api)))
 
     @Test
     fun `a valid number asks for a code in E164 and moves on to the code`() = runTest {
@@ -44,7 +52,7 @@ class PhoneNumberViewModelTest {
         viewModel.onSendCode()
         runCurrent()
 
-        assertEquals(listOf("+919876543210"), requested)
+        assertEquals(listOf("+919876543210"), verifier.sent)
         assertEquals(CodeSent("+919876543210", resendAfterSeconds = 30), viewModel.uiState.value.codeSent)
         assertFalse(viewModel.uiState.value.sending)
     }
@@ -55,7 +63,7 @@ class PhoneNumberViewModelTest {
         viewModel.onSendCode()
         runCurrent()
 
-        assertEquals(emptyList<String>(), requested)
+        assertEquals(emptyList<String>(), verifier.sent)
         assertTrue(viewModel.uiState.value.showInvalid)
     }
 
@@ -74,7 +82,7 @@ class PhoneNumberViewModelTest {
         viewModel.onSendCode()
         runCurrent()
 
-        assertEquals(listOf("+971501234567"), requested)
+        assertEquals(listOf("+971501234567"), verifier.sent)
     }
 
     @Test
@@ -84,12 +92,12 @@ class PhoneNumberViewModelTest {
         viewModel.onSendCode()
         runCurrent()
 
-        assertEquals(1, requested.size)
+        assertEquals(1, verifier.sent.size)
     }
 
     @Test
-    fun `a server without phone sign-in says it is not available yet`() = runTest {
-        answer = NetworkResult.HttpError(404, problem = null)
+    fun `a build without phone sign-in says it is not available`() = runTest {
+        verifier.sendAnswer = SendCodeResult.Failed(PhoneFailure.Unavailable)
         viewModel.onNumberChange("9876543210")
         viewModel.onSendCode()
         runCurrent()
@@ -100,21 +108,28 @@ class PhoneNumberViewModelTest {
     }
 
     @Test
-    fun `asking again too soon says how long to wait`() = runTest {
-        answer = NetworkResult.HttpError(
-            429,
-            ProblemDetail(title = "Wait", status = 429, code = ProblemCode.RATE_LIMITED, retryAfterSeconds = 12)
-        )
+    fun `asking too often says to wait`() = runTest {
+        verifier.sendAnswer = SendCodeResult.Failed(PhoneFailure.TooManyRequests)
         viewModel.onNumberChange("9876543210")
         viewModel.onSendCode()
         runCurrent()
 
-        assertEquals(UiText.Plural(R.plurals.auth_phone_wait, 12), viewModel.uiState.value.error)
+        assertEquals(UiText.Resource(R.string.auth_phone_too_many), viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `a number Firebase can't text is called invalid`() = runTest {
+        verifier.sendAnswer = SendCodeResult.Failed(PhoneFailure.InvalidNumber)
+        viewModel.onNumberChange("9876543210")
+        viewModel.onSendCode()
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.auth_phone_invalid), viewModel.uiState.value.error)
     }
 
     @Test
     fun `offline keeps the number and shows the offline message`() = runTest {
-        answer = NetworkResult.NetworkError(IOException("offline"))
+        verifier.sendAnswer = SendCodeResult.Failed(PhoneFailure.Offline)
         viewModel.onNumberChange("9876543210")
         viewModel.onSendCode()
         runCurrent()
@@ -124,8 +139,34 @@ class PhoneNumberViewModelTest {
     }
 
     @Test
+    fun `a number the phone confirms at once signs in without a code`() = runTest {
+        verifier.sendAnswer = SendCodeResult.Verified(ScriptedPhoneVerifier.PROOF)
+        viewModel.onNumberChange("9876543210")
+        viewModel.onSendCode()
+        runCurrent()
+
+        assertEquals(listOf(ScriptedPhoneVerifier.PROOF.idToken), signIns)
+        assertEquals("access", store.value?.accessToken)
+        assertNull(viewModel.uiState.value.codeSent)
+        assertTrue(viewModel.uiState.value.sending)
+    }
+
+    @Test
+    fun `a confirmed number the server turns down says so`() = runTest {
+        verifier.sendAnswer = SendCodeResult.Verified(ScriptedPhoneVerifier.PROOF)
+        signInAnswer = NetworkResult.HttpError(401, problem = null)
+        viewModel.onNumberChange("9876543210")
+        viewModel.onSendCode()
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.auth_phone_rejected), viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.sending)
+        assertNull(store.value)
+    }
+
+    @Test
     fun `typing again clears the error`() = runTest {
-        answer = NetworkResult.NetworkError(IOException("offline"))
+        verifier.sendAnswer = SendCodeResult.Failed(PhoneFailure.Offline)
         viewModel.onNumberChange("9876543210")
         viewModel.onSendCode()
         runCurrent()
@@ -151,5 +192,13 @@ class PhoneNumberViewModelTest {
         viewModel.onCodeSentHandled()
 
         assertNull(viewModel.uiState.value.codeSent)
+    }
+
+    private companion object {
+        val authSession = AuthSession(
+            TokenPair("access", "refresh", 900),
+            User("user-1", onboardingCompleted = false, identities = listOf(IdentityProvider.PHONE)),
+            isNewUser = true
+        )
     }
 }

@@ -27,6 +27,9 @@ private const val MAX_PAGE_SIZE = 100
 /** Everything the fake server remembers. */
 internal class FakeState(now: Instant) {
     var me: User = SeedData.me
+
+    /** The number that signs in to [me]. Not part of [me]: like the real server, the fake does not show it. */
+    var phoneNumberOfMe: String? = FakeCatchUApi.DEMO_PHONE_NUMBER
     val consents = SyncSource.entries.associateWith { Consent(it, granted = false) }.toMutableMap()
     val syncStatuses = SyncSource.entries.associateWith { neverSynced(it) }.toMutableMap()
     val devicesByToken = mutableMapOf<String, Device>()

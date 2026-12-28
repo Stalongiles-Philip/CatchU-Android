@@ -124,7 +124,7 @@ fun OtpContent(
                 PrimaryButton(
                     text = stringResource(R.string.auth_otp_verify),
                     onClick = onVerify,
-                    enabled = uiState.code.length == OTP_LENGTH,
+                    enabled = uiState.code.length == OTP_LENGTH || uiState.numberConfirmed,
                     busy = uiState.verifying
                 )
             }

@@ -5,10 +5,11 @@ import com.catchu.app.core.network.model.CreateMeetingRequest
 import com.catchu.app.core.network.model.FriendScope
 import com.catchu.app.core.network.model.GoogleContactsSyncRequest
 import com.catchu.app.core.network.model.GoogleSignInRequest
+import com.catchu.app.core.network.model.IdentityProvider
 import com.catchu.app.core.network.model.MeetingPeriod
 import com.catchu.app.core.network.model.MeetingStatus
-import com.catchu.app.core.network.model.OtpRequest
 import com.catchu.app.core.network.model.PhoneContactsSyncRequest
+import com.catchu.app.core.network.model.PhoneSignInRequest
 import com.catchu.app.core.network.model.ProblemCode
 import com.catchu.app.core.network.model.ProposalStatus
 import com.catchu.app.core.network.model.RefreshTokenRequest
@@ -20,7 +21,6 @@ import com.catchu.app.core.network.model.UpdateConsentRequest
 import com.catchu.app.core.network.model.UpdateMeRequest
 import com.catchu.app.core.network.model.UpdateMeetingRequest
 import com.catchu.app.core.network.model.UpdateRsvpRequest
-import com.catchu.app.core.network.model.VerifyOtpRequest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -73,19 +73,24 @@ class FakeCatchUApiTest {
     }
 
     @Test
-    fun `OTP limits resends, attempts and lifetime`() = runTest {
-        val number = "+14155550123"
-        assertEquals(ProblemCode.VALIDATION_FAILED, api.requestOtp(OtpRequest("12345")).problemCode())
-        api.requestOtp(OtpRequest(number)).success()
-        clock.advance(Duration.ofSeconds(10))
-        val limited = api.requestOtp(OtpRequest(number)) as NetworkResult.HttpError
-        assertEquals(20, limited.problem?.retryAfterSeconds)
+    fun `the same number signs in to the same account, which does not show the number`() = runTest {
+        val first = signIn("+14155550123")
+        val again = signIn("+14155550123")
 
-        repeat(5) { assertEquals(ProblemCode.OTP_INVALID, verify(number, "000000").problemCode()) }
-        assertEquals(ProblemCode.OTP_ATTEMPTS_EXCEEDED, verify(number, FakeCatchUApi.OTP_CODE).problemCode())
+        assertFalse(again.isNewUser)
+        assertEquals(first.user, again.user)
+        assertNull(again.user.phoneNumber)
+        assertEquals(listOf(IdentityProvider.PHONE), again.user.identities)
+    }
 
-        clock.advance(Duration.ofMinutes(5))
-        assertEquals(ProblemCode.OTP_EXPIRED, verify(number, FakeCatchUApi.OTP_CODE).problemCode())
+    @Test
+    fun `phone sign-in takes only the tokens the fake verifier hands out`() = runTest {
+        assertEquals(ProblemCode.VALIDATION_FAILED, api.signInWithPhone(PhoneSignInRequest("")).problemCode())
+        assertEquals(ProblemCode.UNAUTHORIZED, api.signInWithPhone(PhoneSignInRequest("forged")).problemCode())
+        assertEquals(
+            ProblemCode.UNAUTHORIZED,
+            api.signInWithPhone(PhoneSignInRequest(FakeCatchUApi.phoneIdToken("12345"))).problemCode()
+        )
     }
 
     @Test
@@ -221,12 +226,8 @@ class FakeCatchUApiTest {
         assertEquals(ProblemCode.INVALID_STATE, api.rejectProposal(before.id, proposal.id).problemCode())
     }
 
-    private suspend fun verify(number: String, code: String) = api.verifyOtp(VerifyOtpRequest(number, code))
-
-    private suspend fun signIn(number: String) = run {
-        api.requestOtp(OtpRequest(number)).success()
-        verify(number, FakeCatchUApi.OTP_CODE).success()
-    }
+    private suspend fun signIn(number: String) =
+        api.signInWithPhone(PhoneSignInRequest(FakeCatchUApi.phoneIdToken(number))).success()
 
     private suspend fun syncState(source: SyncSource) =
         api.getSyncStatus().success().items.single { it.source == source }.state

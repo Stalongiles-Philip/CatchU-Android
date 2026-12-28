@@ -91,7 +91,7 @@ Only `prod` uses the interceptor and authenticator, because `mock` makes no HTTP
 | New account that needs onboarding | any other valid number, such as `+14155550123` |
 | OTP | `123456` (anything else is rejected) |
 
-Google and Facebook sign-in are real, but need keys in `local.properties` first: see [docs/setup/social-sign-in.md](docs/setup/social-sign-in.md). Without them the buttons say sign-in isn't set up. The fake backend accepts any token. Phone sign-in is still a placeholder that sends the OTP above, which only the fake backend accepts. `prod` builds leave out the phone button until the backend can send real codes: `PHONE_SIGN_IN` in `app/build.gradle.kts` switches it.
+Google and Facebook sign-in are real, but need keys in `local.properties` first. Phone sign-in in `prod` goes through Firebase and needs the Firebase project's `google-services.json` in `app/src/prod/`. See [docs/setup/social-sign-in.md](docs/setup/social-sign-in.md). Without the keys the Google and Facebook buttons say sign-in isn't set up, and without the file `prod` builds leave out the mobile number button. In `mock`, the fake backend accepts any Google or Facebook token, and phone sign-in sends no SMS: the OTP is always the one above.
 
 ## Code style
 

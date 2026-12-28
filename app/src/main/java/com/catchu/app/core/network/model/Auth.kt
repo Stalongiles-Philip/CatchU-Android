@@ -2,14 +2,9 @@ package com.catchu.app.core.network.model
 
 import kotlinx.serialization.Serializable
 
+/** [idToken] is the Firebase ID token that phone sign-in ends with. */
 @Serializable
-data class OtpRequest(val phoneNumber: String)
-
-@Serializable
-data class OtpChallenge(val expiresInSeconds: Int, val resendAfterSeconds: Int)
-
-@Serializable
-data class VerifyOtpRequest(val phoneNumber: String, val code: String)
+data class PhoneSignInRequest(val idToken: String)
 
 @Serializable
 data class GoogleSignInRequest(val idToken: String)

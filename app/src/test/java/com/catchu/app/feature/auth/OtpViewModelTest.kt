@@ -6,17 +6,21 @@ import com.catchu.app.core.common.ui.UiText
 import com.catchu.app.core.network.CatchUApi
 import com.catchu.app.core.network.NetworkResult
 import com.catchu.app.core.network.model.AuthSession
-import com.catchu.app.core.network.model.OtpChallenge
-import com.catchu.app.core.network.model.OtpRequest
+import com.catchu.app.core.network.model.IdentityProvider
+import com.catchu.app.core.network.model.PhoneSignInRequest
 import com.catchu.app.core.network.model.ProblemCode
 import com.catchu.app.core.network.model.ProblemDetail
 import com.catchu.app.core.network.model.TokenPair
 import com.catchu.app.core.network.model.User
-import com.catchu.app.core.network.model.VerifyOtpRequest
 import com.catchu.app.core.session.DefaultSessionRepository
 import com.catchu.app.core.session.Session
+import com.catchu.app.feature.auth.phone.PhoneFailure
+import com.catchu.app.feature.auth.phone.PhoneProof
+import com.catchu.app.feature.auth.phone.SendCodeResult
+import com.catchu.app.feature.auth.phone.VerifyCodeResult
 import com.catchu.app.testing.InMemoryDataStore
 import com.catchu.app.testing.MainDispatcherRule
+import com.catchu.app.testing.ScriptedPhoneVerifier
 import com.catchu.app.testing.unusedApi
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
@@ -40,27 +44,22 @@ class OtpViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val store = InMemoryDataStore<Session?>(null)
-    private val verified = mutableListOf<VerifyOtpRequest>()
-    private val requested = mutableListOf<String>()
-    private var verifyAnswer: NetworkResult<AuthSession> = NetworkResult.Success(authSession)
-    private var requestAnswer: NetworkResult<OtpChallenge> =
-        NetworkResult.Success(OtpChallenge(expiresInSeconds = 300, resendAfterSeconds = 30))
+    private val verifier = ScriptedPhoneVerifier()
+
+    /** The ID tokens the server was sent, in order. */
+    private val signIns = mutableListOf<String>()
+    private var signInAnswer: NetworkResult<AuthSession> = NetworkResult.Success(authSession)
 
     private val api = object : CatchUApi by unusedApi() {
-        override suspend fun verifyOtp(request: VerifyOtpRequest): NetworkResult<AuthSession> {
-            verified += request
-            return verifyAnswer
-        }
-
-        override suspend fun requestOtp(request: OtpRequest): NetworkResult<OtpChallenge> {
-            requested += request.phoneNumber
-            return requestAnswer
+        override suspend fun signInWithPhone(request: PhoneSignInRequest): NetworkResult<AuthSession> {
+            signIns += request.idToken
+            return signInAnswer
         }
     }
 
     /** Built inside each test: the countdown starts at once, so the test dispatcher must already be in place. */
     private fun viewModel(resendAfterSeconds: Int = 30, sessionStore: DataStore<Session?> = store) =
-        OtpViewModel(PHONE, resendAfterSeconds, api, DefaultSessionRepository(sessionStore, api))
+        OtpViewModel(PHONE, resendAfterSeconds, verifier, PhoneSignIn(api, DefaultSessionRepository(sessionStore, api)))
 
     @Test
     fun `the countdown runs down, and then a new code can be asked for`() = runTest {
@@ -84,7 +83,7 @@ class OtpViewModelTest {
         viewModel.onResend()
         runCurrent()
 
-        assertEquals(emptyList<String>(), requested)
+        assertEquals(emptyList<String>(), verifier.sent)
     }
 
     @Test
@@ -95,37 +94,34 @@ class OtpViewModelTest {
         viewModel.onResend()
         runCurrent()
 
-        assertEquals(listOf(PHONE), requested)
+        assertEquals(listOf(PHONE), verifier.sent)
         assertEquals(30, viewModel.uiState.value.secondsUntilResend)
         assertEquals("", viewModel.uiState.value.code)
         assertFalse(viewModel.uiState.value.resending)
     }
 
     @Test
-    fun `asking again too soon waits as long as the server says`() = runTest {
-        requestAnswer = NetworkResult.HttpError(
-            429,
-            ProblemDetail(title = "Wait", status = 429, code = ProblemCode.RATE_LIMITED, retryAfterSeconds = 12)
-        )
+    fun `asking for codes too often says to wait`() = runTest {
+        verifier.sendAnswer = SendCodeResult.Failed(PhoneFailure.TooManyRequests)
         val viewModel = viewModel(resendAfterSeconds = 0)
 
         viewModel.onResend()
         runCurrent()
 
-        assertEquals(UiText.Plural(R.plurals.auth_phone_wait, 12), viewModel.uiState.value.error)
-        assertEquals(12, viewModel.uiState.value.secondsUntilResend)
+        assertEquals(UiText.Resource(R.string.auth_phone_too_many), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.resending)
     }
 
     @Test
-    fun `the right code saves the session and stays busy until the app moves on`() = runTest {
+    fun `the right code signs in with the proof and stays busy until the app moves on`() = runTest {
         val viewModel = viewModel()
         viewModel.onCodeChange("123456")
 
         viewModel.onVerify()
         runCurrent()
 
-        assertEquals(listOf(VerifyOtpRequest(PHONE, "123456")), verified)
+        assertEquals(listOf(PHONE to "123456"), verifier.checked)
+        assertEquals(listOf(ScriptedPhoneVerifier.PROOF.idToken), signIns)
         assertEquals("access", store.value?.accessToken)
         assertTrue(viewModel.uiState.value.verifying)
         assertNull(viewModel.uiState.value.error)
@@ -140,7 +136,8 @@ class OtpViewModelTest {
         viewModel.onVerify()
         runCurrent()
 
-        assertEquals(1, verified.size)
+        assertEquals(1, verifier.checked.size)
+        assertEquals(1, signIns.size)
     }
 
     @Test
@@ -151,16 +148,13 @@ class OtpViewModelTest {
         viewModel.onVerify()
         runCurrent()
 
-        assertEquals(emptyList<VerifyOtpRequest>(), verified)
+        assertEquals(emptyList<Pair<String, String>>(), verifier.checked)
         assertFalse(viewModel.uiState.value.canVerify)
     }
 
     @Test
     fun `a wrong code empties the boxes and says so`() = runTest {
-        verifyAnswer = NetworkResult.HttpError(
-            400,
-            ProblemDetail(title = "Wrong code", status = 400, code = ProblemCode.OTP_INVALID)
-        )
+        verifier.verifyAnswer = VerifyCodeResult.Failed(PhoneFailure.InvalidCode)
         val viewModel = viewModel()
         viewModel.onCodeChange("654321")
 
@@ -170,12 +164,26 @@ class OtpViewModelTest {
         assertEquals(UiText.Resource(R.string.auth_otp_invalid), viewModel.uiState.value.error)
         assertEquals("", viewModel.uiState.value.code)
         assertFalse(viewModel.uiState.value.verifying)
+        assertEquals(emptyList<String>(), signIns)
         assertNull(store.value)
     }
 
     @Test
+    fun `an expired code empties the boxes and points to Resend`() = runTest {
+        verifier.verifyAnswer = VerifyCodeResult.Failed(PhoneFailure.CodeExpired)
+        val viewModel = viewModel()
+        viewModel.onCodeChange("123456")
+
+        viewModel.onVerify()
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.auth_otp_expired), viewModel.uiState.value.error)
+        assertEquals("", viewModel.uiState.value.code)
+    }
+
+    @Test
     fun `offline keeps the code, so it can be checked again`() = runTest {
-        verifyAnswer = NetworkResult.NetworkError(IOException("offline"))
+        verifier.verifyAnswer = VerifyCodeResult.Failed(PhoneFailure.Offline)
         val viewModel = viewModel()
         viewModel.onCodeChange("123456")
 
@@ -185,6 +193,60 @@ class OtpViewModelTest {
         assertEquals(UiText.Resource(R.string.auth_sign_in_offline), viewModel.uiState.value.error)
         assertEquals("123456", viewModel.uiState.value.code)
         assertTrue(viewModel.uiState.value.canVerify)
+    }
+
+    @Test
+    fun `when only the server could not be reached, trying again sends the same proof without the code`() = runTest {
+        signInAnswer = NetworkResult.NetworkError(IOException("offline"))
+        val viewModel = viewModel()
+        viewModel.onCodeChange("123456")
+        viewModel.onVerify()
+        runCurrent()
+        assertEquals(UiText.Resource(R.string.auth_sign_in_offline), viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.numberConfirmed)
+
+        signInAnswer = NetworkResult.Success(authSession)
+        viewModel.onVerify()
+        runCurrent()
+
+        // Firebase takes a code once: it is not asked again.
+        assertEquals(1, verifier.checked.size)
+        assertEquals(List(2) { ScriptedPhoneVerifier.PROOF.idToken }, signIns)
+        assertEquals("access", store.value?.accessToken)
+    }
+
+    @Test
+    fun `a proof the server turns down is dropped, so the next try needs a code again`() = runTest {
+        signInAnswer = NetworkResult.HttpError(
+            401,
+            ProblemDetail(title = "No", status = 401, code = ProblemCode.UNAUTHORIZED)
+        )
+        val viewModel = viewModel()
+        viewModel.onCodeChange("123456")
+
+        viewModel.onVerify()
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.auth_phone_rejected), viewModel.uiState.value.error)
+        assertEquals("", viewModel.uiState.value.code)
+        assertFalse(viewModel.uiState.value.numberConfirmed)
+        assertFalse(viewModel.uiState.value.canVerify)
+    }
+
+    @Test
+    fun `a server without phone sign-in says it is not available`() = runTest {
+        signInAnswer = NetworkResult.HttpError(
+            503,
+            ProblemDetail(title = "Off", status = 503, code = ProblemCode.SIGN_IN_NOT_CONFIGURED)
+        )
+        val viewModel = viewModel()
+        viewModel.onCodeChange("123456")
+
+        viewModel.onVerify()
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.auth_phone_unavailable), viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.verifying)
     }
 
     @Test
@@ -206,6 +268,19 @@ class OtpViewModelTest {
     }
 
     @Test
+    fun `a phone that reads the SMS by itself signs in without typing`() = runTest {
+        val viewModel = viewModel()
+        runCurrent()
+
+        verifier.autoProofs.emit(PhoneProof("read-from-sms"))
+        runCurrent()
+
+        assertEquals(emptyList<Pair<String, String>>(), verifier.checked)
+        assertEquals(listOf("read-from-sms"), signIns)
+        assertTrue(viewModel.uiState.value.verifying)
+    }
+
+    @Test
     fun `only digits are kept, six at most`() = runTest {
         val viewModel = viewModel()
 
@@ -219,7 +294,7 @@ class OtpViewModelTest {
 
         val authSession = AuthSession(
             TokenPair("access", "refresh", 900),
-            User("user-1", phoneNumber = PHONE, onboardingCompleted = false, identities = emptyList()),
+            User("user-1", onboardingCompleted = false, identities = listOf(IdentityProvider.PHONE)),
             isNewUser = true
         )
     }

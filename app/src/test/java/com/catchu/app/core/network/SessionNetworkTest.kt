@@ -1,6 +1,6 @@
 package com.catchu.app.core.network
 
-import com.catchu.app.core.network.model.OtpRequest
+import com.catchu.app.core.network.model.PhoneSignInRequest
 import com.catchu.app.core.session.Session
 import com.catchu.app.testing.InMemoryDataStore
 import java.util.concurrent.CopyOnWriteArrayList
@@ -49,8 +49,7 @@ class SessionNetworkTest {
                 requests += "${request.method} ${request.target} $token"
                 return when {
                     request.target == "/v1/auth/refresh" -> onRefresh()
-                    request.target == "/v1/auth/otp/request" ->
-                        response(202, """{"expiresInSeconds":300,"resendAfterSeconds":30}""")
+                    request.target == "/v1/auth/phone" -> response(401)
                     token == "Bearer $validToken" -> response(200, ME)
                     else -> response(401)
                 }
@@ -68,9 +67,10 @@ class SessionNetworkTest {
         validToken = "access-1"
 
         assertTrue(api.getMe() is NetworkResult.Success)
-        assertTrue(api.requestOtp(OtpRequest("+919876543210")) is NetworkResult.Success)
+        // A 401 from a sign-in endpoint is an answer, not an expired session: no refresh follows.
+        assertEquals(NetworkResult.HttpError(401, problem = null), api.signInWithPhone(PhoneSignInRequest("token")))
 
-        assertEquals(listOf("GET /v1/me Bearer access-1", "POST /v1/auth/otp/request null"), requests)
+        assertEquals(listOf("GET /v1/me Bearer access-1", "POST /v1/auth/phone null"), requests)
     }
 
     @Test

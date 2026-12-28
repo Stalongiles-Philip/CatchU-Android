@@ -1,3 +1,4 @@
+import com.google.gms.googleservices.GoogleServicesPlugin
 import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -10,6 +11,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.google.services)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
 }
@@ -26,6 +28,14 @@ fun signInKey(name: String): String = (localProperties.getProperty("catchu.$name
 val googleWebClientId = signInKey("googleWebClientId")
 val facebookAppId = signInKey("facebookAppId")
 val facebookClientToken = signInKey("facebookClientToken")
+
+// Phone sign-in in `prod` uses Firebase, which needs the google-services.json of the Firebase project. Without the
+// file the build still works, without the mobile number button. In app/ the file would also apply to the `mock`
+// flavor, whose package name Firebase does not know, so it belongs in app/src/prod.
+val hasFirebaseConfig = file("src/prod/google-services.json").exists()
+require(!file("google-services.json").exists()) {
+    "Move app/google-services.json to app/src/prod/google-services.json (docs/setup/social-sign-in.md)"
+}
 
 // The server the `prod` flavor talks to: the hosted backend on Render, unless local.properties sets
 // catchu.baseUrl, for example to a backend on this machine. Retrofit needs the trailing slash.
@@ -58,10 +68,6 @@ android {
         resValue("string", "facebook_client_token", facebookClientToken)
         manifestPlaceholders["facebookLoginScheme"] =
             if (facebookAppId.isEmpty()) "fb-not-configured" else "fb$facebookAppId"
-        // "Continue with Mobile Number", as in the storyboard. The real backend can't send codes yet (plan
-        // decision 1), so in `prod` the app says so when asked for one. Set this to "false" to leave the
-        // button out of a release that ships before the backend can sign in by phone.
-        buildConfigField("boolean", "PHONE_SIGN_IN", "true")
     }
 
     // Which backend the app talks to. `mock` = in-memory fake (Days 1-38), `prod` = real server (Day 39+).
@@ -71,10 +77,14 @@ android {
             dimension = "backend"
             applicationIdSuffix = ".mock"
             versionNameSuffix = "-mock"
+            // "Continue with Mobile Number", as in the storyboard. No SMS goes out: the code is always 123456.
+            buildConfigField("boolean", "PHONE_SIGN_IN", "true")
         }
         create("prod") {
             dimension = "backend"
             buildConfigField("String", "BASE_URL", "\"$prodBaseUrl\"")
+            // Firebase texts and checks the codes (plan decision 1), so the button needs it set up.
+            buildConfigField("boolean", "PHONE_SIGN_IN", hasFirebaseConfig.toString())
         }
     }
 
@@ -110,6 +120,11 @@ android {
     }
 }
 
+// Without app/src/prod/google-services.json the plugin does nothing, so the `mock` flavor and a fresh checkout build.
+googleServices {
+    missingGoogleServicesStrategy = GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
+}
+
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
@@ -141,6 +156,10 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
     implementation(libs.facebook.login)
+    // Only `prod` talks to Firebase: the `mock` flavor stands in for it.
+    "prodImplementation"(platform(libs.firebase.bom))
+    "prodImplementation"(libs.firebase.auth)
+    "prodImplementation"(libs.kotlinx.coroutines.play.services)
 
     implementation(libs.androidx.datastore)
     implementation(libs.androidx.datastore.tink)
@@ -167,9 +186,10 @@ tasks.withType<Test>().configureEach {
 // ./gradlew :app:signingKeys prints what Google Cloud and Meta ask for, for every build variant.
 val signingKeys = tasks.register<SigningKeysTask>("signingKeys") {
     group = "help"
-    description = "Prints package names and signing certificate fingerprints for Google and Facebook sign-in."
+    description = "Prints package names and signing certificate fingerprints for Google, Firebase and Facebook sign-in."
     googleConfigured.set(googleWebClientId.isNotEmpty())
     facebookConfigured.set(facebookAppId.isNotEmpty() && facebookClientToken.isNotEmpty())
+    firebaseConfigured.set(hasFirebaseConfig)
 }
 
 androidComponents.onVariants { variant ->
@@ -194,10 +214,15 @@ abstract class SigningKeysTask : DefaultTask() {
     @get:Input
     abstract val facebookConfigured: Property<Boolean>
 
+    @get:Input
+    abstract val firebaseConfigured: Property<Boolean>
+
     @TaskAction
     fun print() {
-        val lines =
-            mutableListOf("", "Register these in Google Cloud (Android OAuth clients) and in Meta for Developers.")
+        val lines = mutableListOf(
+            "",
+            "Register these in Google Cloud (Android OAuth clients), Firebase and Meta for Developers."
+        )
         lines += ""
         variants.get().sorted().forEach { entry ->
             val (name, applicationId, path, alias, password) = (entry.split("|") + List(5) { "" }).take(5)
@@ -212,6 +237,8 @@ abstract class SigningKeysTask : DefaultTask() {
         lines += "Google web client ID in local.properties: " + if (googleConfigured.get()) "set" else "MISSING"
         lines += "Facebook app ID and client token in local.properties: " +
             if (facebookConfigured.get()) "set" else "MISSING"
+        lines += "Firebase google-services.json in app/src/prod (phone sign-in): " +
+            if (firebaseConfigured.get()) "set" else "MISSING"
         lines += "Facebook class name: com.catchu.app.MainActivity"
         lines += "Release builds from Google Play are re-signed: also add the SHA-1 from Play Console > App integrity."
         logger.lifecycle(lines.joinToString("\n"))
