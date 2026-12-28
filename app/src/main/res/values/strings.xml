@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">CatchU</string>
+    <string name="app_name">Catch U</string>
     <string name="app_tagline">People • Places • Always Closer</string>
     <string name="privacy_policy_url" translatable="false">https://stalongiles-philip.github.io/catchu-site/privacy-policy.html</string>
     <string name="build_info">Backend: %1$s · %2$s</string>
@@ -30,7 +30,7 @@
     <string name="auth_privacy_policy">Privacy Policy</string>
     <string name="auth_sign_in_error">Couldn\'t sign in. Please try again.</string>
     <!-- %1$s is Google or Facebook. -->
-    <string name="auth_sign_in_rejected">CatchU couldn\'t confirm your %1$s account. Please try again.</string>
+    <string name="auth_sign_in_rejected">Catch U couldn\'t confirm your %1$s account. Please try again.</string>
     <string name="auth_sign_in_offline">You\'re offline. Check your connection and try again.</string>
     <string name="auth_sign_in_provider_failed">%1$s sign-in didn\'t work. Please try again or use another way.</string>
     <string name="auth_sign_in_not_configured">%1$s sign-in isn\'t set up in this build yet.</string>
@@ -46,7 +46,7 @@
     <string name="auth_phone_sending">Sending OTP…</string>
     <string name="auth_phone_send_failed">Couldn\'t send the OTP. Please try again.</string>
     <string name="auth_phone_too_many">Too many tries from this phone. Please wait a while and try again.</string>
-    <string name="auth_phone_rejected">CatchU couldn\'t confirm your mobile number. Please ask for a new OTP and try again.</string>
+    <string name="auth_phone_rejected">Catch U couldn\'t confirm your mobile number. Please ask for a new OTP and try again.</string>
     <string name="auth_phone_unavailable">Signing in with a mobile number isn\'t available yet. Please continue with Google or Facebook.</string>
     <string name="country_india">India</string>
     <string name="country_uae">United Arab Emirates</string>
@@ -72,7 +72,7 @@
     <string name="onboarding_not_now">Not Now</string>
     <string name="onboarding_offline">You\'re offline. Check your connection and try again.</string>
     <string name="onboarding_name_heading">What\'s your name?</string>
-    <string name="onboarding_name_description">This is how your friends see you on CatchU.</string>
+    <string name="onboarding_name_description">This is how your friends see you on Catch U.</string>
     <string name="onboarding_name_label">Your name</string>
     <!-- %1$d is how many characters the name has, %2$d the most it can have. -->
     <string name="onboarding_name_count">%1$d/%2$d</string>
@@ -80,11 +80,11 @@
     <string name="onboarding_name_invalid">Use up to 25 characters, on one line.</string>
     <string name="onboarding_name_error">Couldn\'t save your name. Please try again.</string>
     <string name="onboarding_contacts_heading">Sync Your Contacts</string>
-    <string name="onboarding_contacts_description">Find your contacts on CatchU, see who\'s nearby, and stay connected.</string>
-    <string name="onboarding_contacts_discover">Discover contacts using CatchU</string>
+    <string name="onboarding_contacts_description">Find your contacts on Catch U, see who\'s nearby, and stay connected.</string>
+    <string name="onboarding_contacts_discover">Discover contacts using Catch U</string>
     <string name="onboarding_contacts_nearby">Check nearby &amp; availability</string>
     <string name="onboarding_contacts_share">Share your availability with selected contacts</string>
-    <string name="onboarding_contacts_note">CatchU uses only your contacts\' phone numbers, to find who\'s on CatchU. Names, photos and other details stay on your phone.</string>
+    <string name="onboarding_contacts_note">Catch U uses only your contacts\' phone numbers, to find who\'s on Catch U. Names, photos and other details stay on your phone.</string>
     <string name="onboarding_contacts_sync">Sync Contacts</string>
 
     <string name="onboarding_location_heading">Allow Location Access</string>
@@ -92,7 +92,7 @@
     <string name="onboarding_location_contacts">Find nearby contacts</string>
     <string name="onboarding_location_places">Show nearby stays &amp; places</string>
     <string name="onboarding_location_alerts">Notify when contacts are nearby</string>
-    <string name="onboarding_location_note">CatchU uses your location only while the app is open. Sharing it with friends is a separate choice, and it\'s off until you turn it on.</string>
+    <string name="onboarding_location_note">Catch U uses your location only while the app is open. Sharing it with friends is a separate choice, and it\'s off until you turn it on.</string>
     <string name="onboarding_location_allow">Allow Location</string>
 
     <string name="onboarding_availability_heading">Share Your Availability</string>
@@ -115,7 +115,7 @@
     <string name="availability_same_time">Choose an end time that differs from the start time.</string>
 
     <string name="onboarding_all_set_heading">You\'re all set! 🎉</string>
-    <string name="onboarding_all_set_description">Your account is ready, and you\'re ready to CatchU.</string>
+    <string name="onboarding_all_set_description">Your account is ready, and you\'re ready to Catch U.</string>
     <string name="onboarding_all_set_both_off">Contacts and location are off. You can turn them on any time in your phone\'s Settings.</string>
     <string name="onboarding_all_set_contacts_off">Contacts are off. You can turn them on any time in your phone\'s Settings.</string>
     <string name="onboarding_all_set_location_off">Location is off. You can turn it on any time in your phone\'s Settings.</string>
@@ -132,7 +132,7 @@
     <string name="profile_delete_account">Delete account</string>
 
     <string name="delete_account_title">Delete account</string>
-    <string name="delete_account_heading">Delete your CatchU account?</string>
+    <string name="delete_account_heading">Delete your Catch U account?</string>
     <string name="delete_account_description">This permanently deletes your profile, your sign-in links to Google and Facebook, your friend connections and your sessions on every device.</string>
     <string name="delete_account_meetings_note">Meetings you organised may be deleted, or kept without your name. Backups are removed within 30 days.</string>
     <string name="delete_account_irreversible">This can\'t be undone.</string>

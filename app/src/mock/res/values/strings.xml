@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">CatchU (mock)</string>
+    <string name="app_name">Catch U (mock)</string>
     <!-- FakePhoneVerifier.CODE: the only code the mock build accepts. -->
     <string name="auth_otp_demo_hint" translatable="false">Mock build: the OTP is 123456.</string>
 </resources>

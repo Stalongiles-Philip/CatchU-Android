@@ -190,7 +190,7 @@ internal object SeedData {
         Notification(
             id = "notification-joined",
             type = NotificationType.FRIEND_JOINED,
-            title = "A friend joined CatchU",
+            title = "A friend joined Catch U",
             body = "Grace is in Bengaluru too",
             friendId = "friend-grace",
             createdAt = now.minus(Duration.ofDays(2))

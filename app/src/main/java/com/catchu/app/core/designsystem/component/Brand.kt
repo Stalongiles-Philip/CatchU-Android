@@ -99,7 +99,7 @@ fun CatchUWordmark(
     val wordmark = remember(name) {
         buildAnnotatedString {
             append(name)
-            // The first capital U: also right in "CatchU (mock)" and in "Catch U".
+            // The first capital U, after the space: also right in "Catch U (mock)".
             val accent = name.indexOf('U')
             if (accent >= 0) addStyle(SpanStyle(color = BrandOrange), accent, accent + 1)
         }
