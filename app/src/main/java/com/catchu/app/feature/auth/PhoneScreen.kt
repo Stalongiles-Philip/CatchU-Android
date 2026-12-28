@@ -143,7 +143,9 @@ private fun PhoneNumberInput(
                 .weight(1f)
                 .focusRequester(focusRequester)
                 .semantics { contentType = ContentType.PhoneNumberNational },
-            enabled = !uiState.sending,
+            // Read-only rather than disabled while the code is sent: a disabled field loses focus, and
+            // after an error the keyboard would be gone.
+            readOnly = uiState.sending,
             label = { Text(text = stringResource(R.string.auth_phone_label)) },
             isError = uiState.showInvalid,
             supportingText = if (uiState.showInvalid) {
