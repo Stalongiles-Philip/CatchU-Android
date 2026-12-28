@@ -22,10 +22,9 @@ import com.catchu.app.core.network.model.MeetingParticipant
 import com.catchu.app.core.network.model.MeetingPeriod
 import com.catchu.app.core.network.model.Notification
 import com.catchu.app.core.network.model.NotificationType
-import com.catchu.app.core.network.model.OtpChallenge
-import com.catchu.app.core.network.model.OtpRequest
 import com.catchu.app.core.network.model.PhoneContactsSyncRequest
 import com.catchu.app.core.network.model.PhoneContactsSyncResult
+import com.catchu.app.core.network.model.PhoneSignInRequest
 import com.catchu.app.core.network.model.ProblemDetail
 import com.catchu.app.core.network.model.ProposeTimeRequest
 import com.catchu.app.core.network.model.RefreshTokenRequest
@@ -38,7 +37,6 @@ import com.catchu.app.core.network.model.UpdateMeRequest
 import com.catchu.app.core.network.model.UpdateMeetingRequest
 import com.catchu.app.core.network.model.UpdateRsvpRequest
 import com.catchu.app.core.network.model.User
-import com.catchu.app.core.network.model.VerifyOtpRequest
 import java.io.File
 import java.lang.reflect.Method
 import java.lang.reflect.ParameterizedType
@@ -75,9 +73,7 @@ class OpenApiContractTest {
     private val models: Map<String, SerialDescriptor> = mapOf(
         "ProblemDetail" to describe<ProblemDetail>(),
         "FieldError" to describe<FieldError>(),
-        "OtpRequest" to describe<OtpRequest>(),
-        "OtpChallenge" to describe<OtpChallenge>(),
-        "VerifyOtpRequest" to describe<VerifyOtpRequest>(),
+        "PhoneSignInRequest" to describe<PhoneSignInRequest>(),
         "GoogleSignInRequest" to describe<GoogleSignInRequest>(),
         "FacebookSignInRequest" to describe<FacebookSignInRequest>(),
         "RefreshTokenRequest" to describe<RefreshTokenRequest>(),

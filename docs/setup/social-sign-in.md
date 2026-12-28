@@ -1,8 +1,8 @@
-# Setting up Google and Facebook sign-in
+# Setting up Google, Facebook and phone sign-in
 
-The app has the Google and Facebook sign-in code, but no keys in the repository. Each developer adds the keys to their own `local.properties`. Until then, the buttons say "sign-in isn't set up in this build" and nothing crashes.
+The app has the sign-in code, but no keys in the repository. Each developer adds the keys to their own `local.properties`, and for phone sign-in the Firebase project's `google-services.json` (section 4). Until then, the Google and Facebook buttons say "sign-in isn't set up in this build", the `prod` build leaves out the mobile number button, and nothing crashes.
 
-You need three values:
+For Google and Facebook you need three values:
 
 | `local.properties` key | Where it comes from |
 |---|---|
@@ -61,6 +61,26 @@ While the app is in *Development* mode, only people with a role in the app (admi
 
 **If sign-in fails with "Invalid key hash",** the message shows the hash Facebook received. Add it under Key hashes. It is usually the debug keystore of another machine.
 
+## 4. Phone numbers (Firebase)
+
+Firebase Authentication texts the code and checks it. The CatchU server only checks Firebase's answer, and never sees the code. In the [Firebase console](https://console.firebase.google.com/):
+
+1. **Create a project**, or add Firebase to the Google Cloud project that holds the Google sign-in clients. One project for both is simpler.
+2. **Project settings → General → Add app → Android**, once for `com.catchu.app.debug` and once for `com.catchu.app`. Give each the SHA-1 **and** the SHA-256 from step 1. Firebase uses them to tell that a request comes from this app; without them every user gets a reCAPTCHA check first.
+3. **Download `google-services.json`** and save it as `app/src/prod/google-services.json`. It is in `.gitignore`. Not in `app/`: there it would also apply to the `mock` build, whose package Firebase does not know, so the build stops and asks you to move it. `./gradlew :app:signingKeys` says whether the file is found.
+4. **Authentication → Sign-in method → Phone:** enable it.
+5. **Authentication → Settings → SMS region policy:** allow India, and any other country people sign in from. By default no region is allowed, and Firebase refuses every SMS.
+6. **Optional, Authentication → Sign-in method → Phone → Phone numbers for testing:** up to 10 numbers, each with a fixed code. No SMS goes out, and they also work on an emulator.
+7. **On the server,** set `CATCHU_FIREBASE_PROJECT_ID` to the `project_id` in `google-services.json` (CatchU-Backend, `docs/social-sign-in.md`). Without it the server answers that phone sign-in is not set up.
+
+Rebuild after adding the file: the mobile number button appears in `prod`.
+
+Firebase bills every SMS it sends: see [Firebase pricing](https://firebase.google.com/pricing), and check whether the project needs the pay-as-you-go Blaze plan for SMS to India. Test numbers cost nothing.
+
+Firebase keeps each number in the project's user list (Authentication → Users). The privacy policy has to say so before phone sign-in ships. Deleting a CatchU account does not delete that Firebase user yet.
+
+**If sending fails with "This app is not authorized to use Firebase Authentication",** the package name, SHA-1 or SHA-256 of the build you are running is missing from the Firebase project. **If no SMS arrives,** check the SMS region policy first.
+
 ## Release builds and Google Play
 
 Release signing comes on Day 20. Once the app is on Google Play, Play App Signing re-signs it with Google's key, so the fingerprints of the key you upload with are not the ones users' devices see. Copy the SHA-1 of the *app signing key* from Play Console (Test and release → App integrity → App signing). Then:
@@ -72,5 +92,6 @@ Release signing comes on Day 20. Once the app is on Google Play, Play App Signin
 
 - **Google:** Credential Manager with the *Sign in with Google* button flow, which always shows the account picker ([`GoogleSignIn.kt`](../../app/src/main/java/com/catchu/app/feature/auth/social/GoogleSignIn.kt)). The ID token goes to `POST /v1/auth/google`.
 - **Facebook:** Facebook Login SDK, through the Facebook app if it is installed, otherwise a browser tab ([`FacebookSignIn.kt`](../../app/src/main/java/com/catchu/app/feature/auth/social/FacebookSignIn.kt)). The access token goes to `POST /v1/auth/facebook`. App event logging and advertising ID collection are turned off in the manifest, and the SDK's advertising ID permissions are removed.
+- **Phone:** Firebase phone sign-in ([`FirebasePhoneVerifier.kt`](../../app/src/prod/java/com/catchu/app/feature/auth/phone/FirebasePhoneVerifier.kt)). Firebase may confirm the number without a code, at once or by reading the SMS, and may first open a reCAPTCHA check in the browser. The app signs in to Firebase only to get an ID token and signs out of it at once. The token goes to `POST /v1/auth/phone`. If only that last step fails, trying again sends the same token, because Firebase takes each code once.
 - **Sign out** also forgets the Google and Facebook account, so the next person picks their own.
-- In `mock`, the fake backend accepts any token, so once the keys are set, real Google and Facebook accounts sign in to the demo account. In `prod`, the server must verify the tokens, which comes on Day 26.
+- In `mock`, the fake backend accepts any Google or Facebook token, so once the keys are set, real accounts sign in to the demo account. Phone sign-in sends no SMS there: `FakePhoneVerifier` stands in for Firebase, and the code is always `123456`. In `prod`, the server verifies every token with Google, Facebook or Firebase.

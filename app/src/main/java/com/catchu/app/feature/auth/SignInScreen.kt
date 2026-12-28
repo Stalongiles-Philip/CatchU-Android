@@ -55,7 +55,7 @@ fun SignInScreen(onContinueWithPhone: () -> Unit, viewModel: SignInViewModel = h
         uiState = uiState,
         onGoogle = { if (viewModel.onProviderStarted(SignInMethod.Google)) signInWithGoogle() },
         onFacebook = { if (viewModel.onProviderStarted(SignInMethod.Facebook)) signInWithFacebook() },
-        // PHONE_SIGN_IN in app/build.gradle.kts can leave it out of a build whose backend can't sign in by phone.
+        // PHONE_SIGN_IN in app/build.gradle.kts: off in `prod` until the build has Firebase set up.
         onPhone = if (BuildConfig.PHONE_SIGN_IN) onContinueWithPhone else null
     )
 }

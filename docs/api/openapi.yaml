@@ -35,43 +35,25 @@ tags:
     description: In-app notification inbox
 
 paths:
-  /v1/auth/otp/request:
+  /v1/auth/phone:
     post:
-      operationId: requestOtp
+      operationId: signInWithPhone
       tags: [Auth]
-      summary: Send a 6-digit sign-in code by SMS
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/OtpRequest' }
-      responses:
-        '202':
-          description: Code sent
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/OtpChallenge' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /v1/auth/otp/verify:
-    post:
-      operationId: verifyOtp
-      tags: [Auth]
-      summary: Exchange a sign-in code for a session
+      summary: Sign in with the Firebase ID token from phone sign-in
       description: |
-        Creates the account on first sign-in. A code is valid for 5 minutes and 5 attempts.
-        Codes: `OTP_INVALID` (400), `OTP_EXPIRED` (400), `OTP_ATTEMPTS_EXCEEDED` (429).
+        The app texts the code and checks it with Firebase Authentication (plan decision 1), then sends the Firebase
+        ID token it gets. Creates the account on first sign-in, without a name: the app asks for one. The server
+        keeps Firebase's user id, not the number. `503 SIGN_IN_NOT_CONFIGURED` when the server has no Firebase project.
       security: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/VerifyOtpRequest' }
+            schema: { $ref: '#/components/schemas/PhoneSignInRequest' }
       responses:
         '200': { $ref: '#/components/responses/AuthSession' }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /v1/auth/google:
     post:
       operationId: signInWithGoogle
@@ -701,7 +683,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemDetail' }
     TooManyRequests:
-      description: 'Rate limited (`RATE_LIMITED`, `OTP_ATTEMPTS_EXCEEDED`). Wait `retryAfterSeconds`.'
+      description: 'Rate limited (`RATE_LIMITED`). Wait `retryAfterSeconds`.'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemDetail' }
@@ -718,7 +700,7 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string, format: uri-reference }
-        code: { type: string, description: Stable machine-readable error code, example: OTP_INVALID }
+        code: { type: string, description: Stable machine-readable error code, example: VALIDATION_FAILED }
         errors:
           type: array
           items: { $ref: '#/components/schemas/FieldError' }
@@ -727,27 +709,15 @@ components:
       type: object
       required: [field, message]
       properties:
-        field: { type: string, example: phoneNumber }
-        message: { type: string, example: must be a valid E.164 number }
+        field: { type: string, example: idToken }
+        message: { type: string, example: is required }
 
     # Auth
-    OtpRequest:
+    PhoneSignInRequest:
       type: object
-      required: [phoneNumber]
+      required: [idToken]
       properties:
-        phoneNumber: { $ref: '#/components/schemas/PhoneNumber' }
-    OtpChallenge:
-      type: object
-      required: [expiresInSeconds, resendAfterSeconds]
-      properties:
-        expiresInSeconds: { type: integer, example: 300 }
-        resendAfterSeconds: { type: integer, example: 30 }
-    VerifyOtpRequest:
-      type: object
-      required: [phoneNumber, code]
-      properties:
-        phoneNumber: { $ref: '#/components/schemas/PhoneNumber' }
-        code: { type: string, pattern: '^[0-9]{6}$' }
+        idToken: { type: string, description: Firebase ID token from phone sign-in }
     GoogleSignInRequest:
       type: object
       required: [idToken]

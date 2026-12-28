@@ -19,10 +19,9 @@ import com.catchu.app.core.network.model.LinkIdentityRequest
 import com.catchu.app.core.network.model.Meeting
 import com.catchu.app.core.network.model.MeetingPeriod
 import com.catchu.app.core.network.model.Notification
-import com.catchu.app.core.network.model.OtpChallenge
-import com.catchu.app.core.network.model.OtpRequest
 import com.catchu.app.core.network.model.PhoneContactsSyncRequest
 import com.catchu.app.core.network.model.PhoneContactsSyncResult
+import com.catchu.app.core.network.model.PhoneSignInRequest
 import com.catchu.app.core.network.model.ProposeTimeRequest
 import com.catchu.app.core.network.model.RefreshTokenRequest
 import com.catchu.app.core.network.model.RegisterDeviceRequest
@@ -34,7 +33,6 @@ import com.catchu.app.core.network.model.UpdateMeRequest
 import com.catchu.app.core.network.model.UpdateMeetingRequest
 import com.catchu.app.core.network.model.UpdateRsvpRequest
 import com.catchu.app.core.network.model.User
-import com.catchu.app.core.network.model.VerifyOtpRequest
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -62,13 +60,10 @@ interface CatchUApi :
     NotificationsApi
 
 interface AuthApi {
+    /** Firebase sends and checks the SMS code; this trades the Firebase ID token for a session. */
     @Unauthenticated
-    @POST("v1/auth/otp/request")
-    suspend fun requestOtp(@Body request: OtpRequest): NetworkResult<OtpChallenge>
-
-    @Unauthenticated
-    @POST("v1/auth/otp/verify")
-    suspend fun verifyOtp(@Body request: VerifyOtpRequest): NetworkResult<AuthSession>
+    @POST("v1/auth/phone")
+    suspend fun signInWithPhone(@Body request: PhoneSignInRequest): NetworkResult<AuthSession>
 
     @Unauthenticated
     @POST("v1/auth/google")

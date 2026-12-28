@@ -7,7 +7,7 @@ import com.catchu.app.core.network.model.FieldError
 import com.catchu.app.core.network.model.FriendScope
 import com.catchu.app.core.network.model.MeetingPeriod
 import com.catchu.app.core.network.model.NotificationType
-import com.catchu.app.core.network.model.OtpRequest
+import com.catchu.app.core.network.model.PhoneSignInRequest
 import com.catchu.app.core.network.model.ProblemCode
 import com.catchu.app.core.network.model.SyncSource
 import com.catchu.app.core.network.model.UpdateConsentRequest
@@ -116,16 +116,16 @@ class CatchUApiRetrofitTest {
         respond(
             429,
             """{"title":"Slow down","status":429,"code":"RATE_LIMITED","retryAfterSeconds":12,
-               "errors":[{"field":"phoneNumber","message":"too often"}]}""",
+               "errors":[{"field":"idToken","message":"too often"}]}""",
             contentType = "application/problem+json"
         )
 
-        val error = api.requestOtp(OtpRequest("+919876543210")) as NetworkResult.HttpError
+        val error = api.signInWithPhone(PhoneSignInRequest("firebase-id-token")) as NetworkResult.HttpError
 
         assertEquals(429, error.status)
         assertEquals(ProblemCode.RATE_LIMITED, error.problem?.code)
         assertEquals(12, error.problem?.retryAfterSeconds)
-        assertEquals(listOf(FieldError("phoneNumber", "too often")), error.problem?.errors)
+        assertEquals(listOf(FieldError("idToken", "too often")), error.problem?.errors)
     }
 
     @Test

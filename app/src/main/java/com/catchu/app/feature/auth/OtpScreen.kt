@@ -107,7 +107,7 @@ fun OtpContent(
                 OtpInput(
                     code = uiState.code,
                     onCodeChange = onCodeChange,
-                    enabled = !uiState.verifying,
+                    readOnly = uiState.verifying,
                     isError = uiState.error != null,
                     onDone = onVerify
                 )
@@ -124,7 +124,7 @@ fun OtpContent(
                 PrimaryButton(
                     text = stringResource(R.string.auth_otp_verify),
                     onClick = onVerify,
-                    enabled = uiState.code.length == OTP_LENGTH,
+                    enabled = uiState.code.length == OTP_LENGTH || uiState.numberConfirmed,
                     busy = uiState.verifying
                 )
             }
@@ -140,7 +140,7 @@ fun OtpContent(
 private fun OtpInput(
     code: String,
     onCodeChange: (String) -> Unit,
-    enabled: Boolean,
+    readOnly: Boolean,
     isError: Boolean,
     onDone: () -> Unit
 ) {
@@ -152,7 +152,9 @@ private fun OtpInput(
         onValueChange = onCodeChange,
         // Lets the keyboard offer the code from the SMS.
         modifier = Modifier.focusRequester(focusRequester).semantics { contentType = ContentType.SmsOtpCode },
-        enabled = enabled,
+        // Read-only rather than disabled while the code is checked: a disabled field loses focus, and
+        // after a wrong code the keyboard would be gone.
+        readOnly = readOnly,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),

@@ -4,44 +4,48 @@ import com.catchu.app.R
 import com.catchu.app.core.common.ui.UiText
 import com.catchu.app.core.network.NetworkResult
 import com.catchu.app.core.network.model.ProblemCode
+import com.catchu.app.feature.auth.phone.PhoneFailure
 
+private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_NOT_FOUND = 404
 
-/** Used when the server asks the app to wait but does not say for how long. */
-private const val DEFAULT_WAIT_SECONDS = 30
-
-/** A server without phone sign-in has no OTP endpoints: today's backend, until plan decision 1. */
-private val NetworkResult.HttpError.phoneSignInMissing: Boolean get() = status == HTTP_NOT_FOUND
-
-/** How long the server wants the app to wait before asking for another code, if it said. */
-internal fun NetworkResult.Failure.retryAfterSeconds(): Int? =
-    (this as? NetworkResult.HttpError)?.problem?.takeIf { it.code == ProblemCode.RATE_LIMITED }
-        ?.let { it.retryAfterSeconds ?: DEFAULT_WAIT_SECONDS }
-
-/** Why no code could be sent, for the user. */
-internal fun NetworkResult.Failure.toCodeRequestError(): UiText = when (this) {
-    is NetworkResult.HttpError -> when {
-        phoneSignInMissing -> UiText.Resource(R.string.auth_phone_unavailable)
-        problem?.code == ProblemCode.RATE_LIMITED ->
-            UiText.Plural(R.plurals.auth_phone_wait, retryAfterSeconds() ?: DEFAULT_WAIT_SECONDS)
-        problem?.code == ProblemCode.VALIDATION_FAILED -> UiText.Resource(R.string.auth_phone_invalid)
-        else -> UiText.Resource(R.string.auth_phone_send_failed)
+/** Why no code went out, for the user. */
+internal fun PhoneFailure.toSendError(): UiText = UiText.Resource(
+    when (this) {
+        PhoneFailure.InvalidNumber -> R.string.auth_phone_invalid
+        PhoneFailure.TooManyRequests -> R.string.auth_phone_too_many
+        PhoneFailure.Offline -> R.string.auth_sign_in_offline
+        PhoneFailure.Unavailable -> R.string.auth_phone_unavailable
+        PhoneFailure.InvalidCode, PhoneFailure.CodeExpired, PhoneFailure.Failed -> R.string.auth_phone_send_failed
     }
-    is NetworkResult.NetworkError -> UiText.Resource(R.string.auth_sign_in_offline)
-    is NetworkResult.UnexpectedError -> UiText.Resource(R.string.auth_phone_send_failed)
-}
+)
 
 /** Why the code was not accepted, for the user. */
-internal fun NetworkResult.Failure.toVerifyError(): UiText = when (this) {
-    is NetworkResult.HttpError -> UiText.Resource(
-        when {
-            phoneSignInMissing -> R.string.auth_phone_unavailable
-            problem?.code == ProblemCode.OTP_INVALID -> R.string.auth_otp_invalid
-            problem?.code == ProblemCode.OTP_EXPIRED -> R.string.auth_otp_expired
-            problem?.code == ProblemCode.OTP_ATTEMPTS_EXCEEDED -> R.string.auth_otp_attempts_exceeded
-            else -> R.string.auth_otp_failed
-        }
-    )
-    is NetworkResult.NetworkError -> UiText.Resource(R.string.auth_sign_in_offline)
-    is NetworkResult.UnexpectedError -> UiText.Resource(R.string.auth_otp_failed)
+internal fun PhoneFailure.toVerifyError(): UiText = UiText.Resource(
+    when (this) {
+        PhoneFailure.InvalidCode -> R.string.auth_otp_invalid
+        PhoneFailure.CodeExpired -> R.string.auth_otp_expired
+        PhoneFailure.TooManyRequests -> R.string.auth_phone_too_many
+        PhoneFailure.Offline -> R.string.auth_sign_in_offline
+        PhoneFailure.Unavailable -> R.string.auth_phone_unavailable
+        PhoneFailure.InvalidNumber, PhoneFailure.Failed -> R.string.auth_otp_failed
+    }
+)
+
+/** A code that was turned down can't be used again, so the boxes empty for the next one. */
+internal val PhoneFailure.clearsCode: Boolean
+    get() = this == PhoneFailure.InvalidCode || this == PhoneFailure.CodeExpired
+
+/** Why the server did not sign in with a number that Firebase confirmed, for the user. */
+internal fun NetworkResult.Failure.toPhoneSignInFailure(): PhoneSignInResult.Failed = when (this) {
+    is NetworkResult.HttpError -> when {
+        status == HTTP_UNAUTHORIZED ->
+            PhoneSignInResult.Failed(UiText.Resource(R.string.auth_phone_rejected), proofRejected = true)
+        // A server from before phone sign-in, or one whose Firebase project is not set.
+        status == HTTP_NOT_FOUND || problem?.code == ProblemCode.SIGN_IN_NOT_CONFIGURED ->
+            PhoneSignInResult.Failed(UiText.Resource(R.string.auth_phone_unavailable))
+        else -> PhoneSignInResult.Failed(UiText.Resource(R.string.auth_sign_in_error))
+    }
+    is NetworkResult.NetworkError -> PhoneSignInResult.Failed(UiText.Resource(R.string.auth_sign_in_offline))
+    is NetworkResult.UnexpectedError -> PhoneSignInResult.Failed(UiText.Resource(R.string.auth_sign_in_error))
 }

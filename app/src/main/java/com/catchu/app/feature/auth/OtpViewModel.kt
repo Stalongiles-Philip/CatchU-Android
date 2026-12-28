@@ -2,19 +2,15 @@ package com.catchu.app.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.catchu.app.R
 import com.catchu.app.core.common.ui.UiText
-import com.catchu.app.core.network.CatchUApi
-import com.catchu.app.core.network.NetworkResult
-import com.catchu.app.core.network.model.AuthSession
-import com.catchu.app.core.network.model.OtpRequest
-import com.catchu.app.core.network.model.VerifyOtpRequest
-import com.catchu.app.core.session.SessionRepository
+import com.catchu.app.feature.auth.phone.PhoneProof
+import com.catchu.app.feature.auth.phone.PhoneVerifier
+import com.catchu.app.feature.auth.phone.SendCodeResult
+import com.catchu.app.feature.auth.phone.VerifyCodeResult
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -26,29 +22,31 @@ import kotlinx.coroutines.launch
 
 const val OTP_LENGTH = 6
 
+/** [numberConfirmed]: the number is confirmed but the server has not signed in yet, so Verify only tries that again. */
 data class OtpUiState(
     val phoneNumber: String,
     val code: String = "",
     val secondsUntilResend: Int = 0,
     val verifying: Boolean = false,
     val resending: Boolean = false,
+    val numberConfirmed: Boolean = false,
     val error: UiText? = null
 ) {
-    val canVerify: Boolean get() = code.length == OTP_LENGTH && !verifying
+    val canVerify: Boolean get() = (code.length == OTP_LENGTH || numberConfirmed) && !verifying && !resending
     val canResend: Boolean get() = secondsUntilResend == 0 && !resending && !verifying
 }
 
 /**
  * The 6-digit code step of phone sign-in, for the [phoneNumber] the code went to. Counts down until
- * another code may be asked for. There is nothing to do on success: the app leaves the sign-in screens
- * when the session is saved.
+ * another code may be asked for, and signs in by itself if the phone reads the SMS. There is nothing to do
+ * on success: the app leaves the sign-in screens when the session is saved.
  */
 @HiltViewModel(assistedFactory = OtpViewModel.Factory::class)
 class OtpViewModel @AssistedInject constructor(
     @Assisted phoneNumber: String,
     @Assisted resendAfterSeconds: Int,
-    private val api: CatchUApi,
-    private val sessionRepository: SessionRepository
+    private val phoneVerifier: PhoneVerifier,
+    private val phoneSignIn: PhoneSignIn
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -60,8 +58,17 @@ class OtpViewModel @AssistedInject constructor(
 
     private var countdown: Job? = null
 
+    /** Set once the number is confirmed. A code works only once, so trying again sends this instead. */
+    private var proof: PhoneProof? = null
+
     init {
         startCountdown(resendAfterSeconds)
+        viewModelScope.launch {
+            phoneVerifier.autoVerified(phoneNumber).collect { autoProof ->
+                // Unless a code the user typed is already being checked.
+                if (!_uiState.value.verifying) confirmed(autoProof)
+            }
+        }
     }
 
     /** Keeps up to six digits, so a pasted or autofilled code works. */
@@ -76,12 +83,15 @@ class OtpViewModel @AssistedInject constructor(
         if (!state.canVerify) return
         _uiState.update { it.copy(verifying = true, error = null) }
         viewModelScope.launch {
-            when (val result = api.verifyOtp(VerifyOtpRequest(state.phoneNumber, state.code))) {
-                // Stays busy until the screen goes away, so a second tap cannot sign in twice.
-                is NetworkResult.Success -> saveSession(result.data)
-                // A code the server turned down can't be used again, so the boxes empty for the next one.
-                is NetworkResult.HttpError -> fail(result.toVerifyError(), clearCode = true)
-                is NetworkResult.NetworkError, is NetworkResult.UnexpectedError -> fail(result.toVerifyError())
+            val confirmedProof = proof
+            if (confirmedProof != null) {
+                signIn(confirmedProof)
+            } else {
+                when (val result = phoneVerifier.verifyCode(state.phoneNumber, state.code)) {
+                    is VerifyCodeResult.Verified -> confirmed(result.proof)
+                    is VerifyCodeResult.Failed ->
+                        fail(result.reason.toVerifyError(), clearCode = result.reason.clearsCode)
+                }
             }
         }
     }
@@ -92,24 +102,39 @@ class OtpViewModel @AssistedInject constructor(
         if (!state.canResend) return
         _uiState.update { it.copy(resending = true, error = null) }
         viewModelScope.launch {
-            when (val result = api.requestOtp(OtpRequest(state.phoneNumber))) {
-                is NetworkResult.Success -> {
-                    _uiState.update { it.copy(resending = false, code = "") }
-                    startCountdown(result.data.resendAfterSeconds)
+            when (val result = phoneVerifier.sendCode(state.phoneNumber)) {
+                is SendCodeResult.CodeSent -> {
+                    proof = null
+                    _uiState.update { it.copy(resending = false, code = "", numberConfirmed = false) }
+                    startCountdown(result.resendAfterSeconds)
                 }
-                is NetworkResult.Failure -> {
-                    _uiState.update { it.copy(resending = false, error = result.toCodeRequestError()) }
-                    result.retryAfterSeconds()?.let { startCountdown(it) }
+                is SendCodeResult.Verified -> {
+                    _uiState.update { it.copy(resending = false) }
+                    confirmed(result.proof)
                 }
+                is SendCodeResult.Failed ->
+                    _uiState.update { it.copy(resending = false, error = result.reason.toSendError()) }
             }
         }
     }
 
-    private suspend fun saveSession(session: AuthSession) {
-        try {
-            sessionRepository.signIn(session)
-        } catch (_: IOException) {
-            fail(UiText.Resource(R.string.auth_sign_in_error))
+    private suspend fun confirmed(newProof: PhoneProof) {
+        proof = newProof
+        _uiState.update { it.copy(verifying = true, numberConfirmed = true, error = null) }
+        signIn(newProof)
+    }
+
+    private suspend fun signIn(confirmedProof: PhoneProof) {
+        when (val result = phoneSignIn.signIn(confirmedProof)) {
+            // Stays busy until the screen goes away, so a second tap cannot sign in twice.
+            PhoneSignInResult.SignedIn -> Unit
+            is PhoneSignInResult.Failed -> {
+                if (result.proofRejected) {
+                    proof = null
+                    _uiState.update { it.copy(numberConfirmed = false) }
+                }
+                fail(result.error, clearCode = result.proofRejected)
+            }
         }
     }
 

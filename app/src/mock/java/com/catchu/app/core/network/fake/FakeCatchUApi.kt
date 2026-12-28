@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * - Sign in with [DEMO_PHONE_NUMBER], Google or Facebook to get the seeded, onboarded account.
  *   Any other number creates a new account that still needs onboarding.
- * - The OTP is always [OTP_CODE].
+ * - Phone sign-in takes the token that FakePhoneVerifier hands out for the code 123456: see [phoneIdToken].
  * - State lasts as long as the process. After a restart the seeded account is signed in again.
  *
  * [latency] delays every answer so loading states are visible.
@@ -37,6 +37,19 @@ class FakeCatchUApi private constructor(backend: FakeBackend) :
 
     companion object {
         const val DEMO_PHONE_NUMBER = "+919876543210"
-        const val OTP_CODE = "123456"
+
+        private const val PHONE_ID_TOKEN_PREFIX = "fake-firebase-id-token:"
+        private val E164 = Regex("""^\+[1-9][0-9]{6,14}$""")
+
+        fun isPhoneNumber(text: String): Boolean = E164.matches(text)
+
+        /** What this fake takes in place of the Firebase ID token for [phoneNumber]. */
+        fun phoneIdToken(phoneNumber: String): String = PHONE_ID_TOKEN_PREFIX + phoneNumber
+
+        /** The number in a token from [phoneIdToken], or null for any other token. */
+        internal fun phoneNumberIn(idToken: String): String? = idToken
+            .takeIf { it.startsWith(PHONE_ID_TOKEN_PREFIX) }
+            ?.removePrefix(PHONE_ID_TOKEN_PREFIX)
+            ?.takeIf(::isPhoneNumber)
     }
 }
