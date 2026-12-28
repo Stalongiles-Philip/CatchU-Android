@@ -109,7 +109,8 @@ Status on 28 December 2026. Only sign-in is in progress; the other modules wait 
 **Left**
 - Create the Firebase project: CatchU-Android `docs/setup/social-sign-in.md`, section 4. Until then `prod` builds leave out the mobile number button, and the server answers that phone sign-in is not set up.
 - Switch the Meta app to Live. Until then Facebook answers "App not active" to everyone without a role in the app.
-- Update the privacy policy before phone sign-in ships: Firebase, which is Google, receives and keeps the phone numbers.
+- Publish the privacy policy text for phone sign-in before it ships: Firebase, which is Google, receives and keeps the phone numbers. A draft is on catchu-site branch `release/phone-sign-in-policy`, for you to review.
+- Delete the Firebase user when an account is deleted. The policy draft promises this within 30 days. Until the backend does it (it needs a Firebase service account), delete the user by hand in the Firebase console, under Authentication, Users.
 
 ### onboarding
 **Done**
@@ -206,7 +207,7 @@ Waits until sign-in is done (decided 28 December 2026). The [Build order](#build
 **Done:** branded splash, R8, new app icon, prod builds that point at Render, and the privacy policy and account-deletion pages.
 
 **Left**
-- Update the privacy policy before any Phase 1 feature ships. Today it says "We do not collect your precise location. We only use the city you pick.", and it says nothing about phone numbers, contacts, photos or reviews. Update the Play Data safety form to match.
+- Update the privacy policy before any Phase 1 feature ships. Today it says "We do not collect your precise location. We only use the city you pick.", and it says nothing about contacts, photos or reviews. Phone numbers have a draft (see auth). Update the Play Data safety form to match.
 - Write a Terms of Service page. The login screen links to it, and Play needs rules for user content.
 - A release signing key and Play App Signing. A Google sign-in client for the release package `com.catchu.app`.
 - An accessibility and dark-mode check. Compose UI tests for the main journeys on `mock`.
