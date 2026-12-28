@@ -1,6 +1,6 @@
 # Catch U Phase 1 plan: Android app and Spring Boot backend
 
-**Status:** 27 December 2026. This replaces the 40-day plan of 14 December 2026. The scope comes from the Phase 1 storyboard below. Items marked **Proposed** wait for a decision (see [Decisions](#decisions)).
+**Status:** 28 December 2026. This replaces the 40-day plan of 14 December 2026. The scope comes from the Phase 1 storyboard below. **Only sign-in is being finished for now** (decided 28 December 2026): the splash, Welcome, the three login methods, and the name step, with the server saving that onboarding is finished. Everything else waits in the [Backlog](#backlog). Decisions 1, 2, 3 and 11 are decided; items marked **Proposed** wait for a decision (see [Decisions](#decisions)).
 
 ## What Catch U is
 Catch U helps people who are new to a city or place connect quickly with nearby friends. It also helps them discover nearby stays, hotels, restaurants and more, using Google Maps.
@@ -90,36 +90,52 @@ Google and Facebook users go through the same steps 5 to 8. They can also verify
 | `docs` | This plan, design and setup docs | README and docs |
 
 ## Modules: done and left
-Status on 27 December 2026. A `*` marks work that is done but not on `main` yet: only the Render setup, which is on `deploy/render`.
+Status on 28 December 2026. Only sign-in is in progress; the other modules wait in the [Backlog](#backlog). A `*` marks work that is done but not on `main` yet, and a `†` marks work on a branch that waits for review, with no PR yet.
 
 ### core and platform
 **Done**
 - Android: project with `mock` and `prod` flavors, CI, ktlint, detekt, Hilt, an indigo theme with light and dark modes, type-safe navigation, API contract, Retrofit, fake backend, encrypted session, token refresh, splash routing, branded splash with the tagline, R8.
 - Backend: Spring Boot with the Modulith module check, CI, Flyway, Testcontainers, local Postgres, problem-detail errors, Dockerfile\*, live on Render\*.
 
+**Left:** in the [Backlog](#backlog). The Render server and database stay on the free plan until you switch (decided 28 December 2026). The free database expires on 20 January 2027.
+
+### auth
+**Done**
+- Both: Google and Facebook sign-in (backend: PR #3). Sessions with single-use refresh tokens, and sign out. Sign out everywhere on the backend. Setup notes.
+- Android: the Welcome screen, the login screen in the storyboard's style, a mobile number screen with country code and validation, and an OTP screen with 6 digits and a resend countdown (PR #27, on `module/auth`\*).
+- Both: phone sign-in through Firebase (decision 1)†. Firebase texts the code and checks it; the server checks Firebase's ID token at `POST /v1/auth/phone`. The account is tied to the Firebase user, and the server does not store the number. Branch `auth/firebase-phone-sign-in` in both repos.
+- Render has the Google web client ID and a new Facebook app secret (28 December 2026).
+
 **Left**
+- Create the Firebase project: CatchU-Android `docs/setup/social-sign-in.md`, section 4. Until then `prod` builds leave out the mobile number button, and the server answers that phone sign-in is not set up.
+- Switch the Meta app to Live. Until then Facebook answers "App not active" to everyone without a role in the app.
+- Update the privacy policy before phone sign-in ships: Firebase, which is Google, receives and keeps the phone numbers.
+
+### onboarding
+**Done**
+- Android: routing, and steps 5 to 8 as screens (PR #28, on `module/onboarding`\*). Nothing behind the steps is in scope yet: contacts, location and availability are in the backlog.
+- Both: a name step for accounts without a name, such as phone sign-ins, with 1 to 25 characters (decision 2)†. `PATCH /v1/me` saves the name and that onboarding is finished, without a city (decision 3), so onboarding no longer comes back after each sign-in†. Branches `onboarding/name-step-and-save` (Android, on top of the auth branch) and `user/save-name-and-onboarding` (backend, with migration V3).
+
+**Left:** in the [Backlog](#backlog).
+
+### docs
+**Done:** this plan, the storyboard as the design baseline, the design doc rewritten around it, and the PR template in the module format.
+
+**Left:** keep this plan's status current as modules land.
+
+## Backlog
+Waits until sign-in is done (decided 28 December 2026). The [Build order](#build-order) still applies.
+
+### core and platform
 - Android: new bottom bar with Home, Map, Add, Activity and Profile (today: Friends, Meetings, Profile).
 - Android: Room offline cache, only if lists must work offline. Optional in Phase 1.
 - Backend: geo queries (PostGIS, or plain distance math at first). Photo storage, because Render has none (decision 8). Rate limits. A contract test that compares the server's OpenAPI output with `contract/openapi.yaml`.
-- Backend: a paid Render instance before testers use the app. The free one sleeps after 15 minutes, and the app's first request then times out. The free database expires on 20 January 2027.
-
-### auth
-**Done:** Google and Facebook sign-in in both repos (backend: PR #3). Sessions with single-use refresh tokens, and sign out. Sign out everywhere on the backend. Setup notes. `prod` builds leave out "Continue with phone number" until phone sign-in works (Android: PR #14).
-
-**Left**
-- Android: the Welcome screen. The login screen in the storyboard's style, with Terms of Service and Privacy Policy links. A mobile number screen with country code and validation. An OTP screen with 6 digits and a resend countdown.
-- Backend: phone sign-in (decision 1). Verified numbers are stored as a hash for contact matching. Rate limits per number and per IP.
-- Both: Google and Facebook users can add a verified mobile number to their account (contract change).
-
-**Needs:** the Google web client ID, the Meta app switched to Live, and decision 1.
+- Backend: a paid Render instance before testers use the app. The free one sleeps after 15 minutes, and the app's first request then times out.
 
 ### onboarding
-**Done:** routing (a user who has not finished onboarding opens at onboarding), and a placeholder screen.
-
-**Left**
-- Android: steps 5 to 8 as one flow for every sign-in method. "Not Now" never blocks. After a restart, the user continues at the right step. Phone users also enter their name (decision 2).
-- Backend: `PATCH /v1/me` to save the name and that onboarding is finished. A migration that removes the rule that a city is needed to finish onboarding (decision 3).
-- This fixes today's bug: onboarding comes back on every launch, because nothing saves that it is finished.
+- After a restart, the user continues at the step they left.
+- Take the city from the location; users without location pick one with the city switcher (decision 3).
+- Both: Google and Facebook users can add a verified mobile number to their account (contract change).
 
 ### contacts
 **Done:** nothing yet. `POST /v1/contacts/sync` and `GET /v1/contacts/sync/status` are already in the contract.
@@ -128,6 +144,7 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet:
 - Android: the contacts permission with an explanation. Read the numbers, convert them to E.164, hash them with SHA-256, and upload them in batches. A weekly re-sync with WorkManager. Sync can be turned on later from Profile.
 - Backend: store the hashes with a server-side HMAC key. Match them against users' verified numbers. Create friend connections in both directions. Match again when a new user verifies their number. Withdrawing consent deletes the uploaded hashes.
 - Phase 1 syncs phone contacts only (decision 4).
+- Phone sign-in keeps only the Firebase user, not the number. Matching needs a hash of each verified number, saved when the user signs in.
 
 ### location
 **Done:** nothing yet. The contract has no location endpoints.
@@ -196,15 +213,10 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet:
 - Switch the Facebook app to Live in Meta.
 - Play internal testing.
 
-### docs
-**Done:** this plan, the storyboard as the design baseline, the design doc rewritten around it, and the PR template in the module format.
-
-**Left:** keep this plan's status current as modules land.
-
 ## Build order
 1. **Clean up:** done on 27 December 2026. All open work went through the module branches into `main`, and no `feat/` branches are left.
-2. **auth:** Welcome, login screen, phone sign-in.
-3. **onboarding:** steps 5 to 8, and `PATCH /v1/me`.
+2. **auth:** Welcome, login screen, phone sign-in, the name step, and `PATCH /v1/me`. In progress; everything after it is in the backlog.
+3. **onboarding:** what is behind steps 5 to 8 comes with the contacts, location and availability modules.
 4. **home:** the dashboard and the new bottom bar. Tiles open their screens as each module lands.
 5. **contacts:** sync and matching.
 6. **location** and **availability:** both are needed before friends can be shown as nearby.
@@ -214,13 +226,13 @@ Status on 27 December 2026. A `*` marks work that is done but not on `main` yet:
 10. **release:** policy, terms, Data safety, signing, tests, then Play internal testing. Start the policy and the terms early: they must be live before testers get Phase 1.
 
 ## Decisions
-All are **Proposed**: each is a recommendation that waits for a decision.
+Decisions 1, 2, 3 and 11 were decided on 28 December 2026. The others are **Proposed**: each is a recommendation that waits for a decision.
 
 | # | Decision | Recommendation | Needed for |
 |---|---|---|---|
-| 1 | How is the OTP sent? | **Firebase phone sign-in.** Google sends the SMS, so there is no SMS contract and no DLT registration. The backend verifies a Firebase token, as it already does for Google. The alternative, an SMS provider such as MSG91 or Twilio, needs the sender and message template registered on DLT in India. | auth |
-| 2 | Name for phone users | **Ask for it** in a short step. Google and Facebook already provide one. | onboarding |
-| 3 | Is a city required? | **No.** Take it from the location. Users without location pick one with the city switcher. | onboarding |
+| 1 | How is the OTP sent? | **Decided: Firebase phone sign-in.** Google sends the SMS, so there is no SMS contract and no DLT registration. The backend verifies a Firebase token, as it already does for Google. The alternative, an SMS provider such as MSG91 or Twilio, needs the sender and message template registered on DLT in India. | auth |
+| 2 | Name for phone users | **Decided: ask for it** in a short step, 1 to 25 characters. Google and Facebook already provide one. | onboarding |
+| 3 | Is a city required? | **Decided: no.** Onboarding finishes without one. Taking it from the location, with the city switcher for users without location, is in the backlog. | onboarding |
 | 4 | Where do friends come from? | **Phone contacts only** in Phase 1. Google contacts need Google to verify a sensitive scope. Facebook's friend list needs App Review, and only returns friends who also use the app. | contacts |
 | 5 | What do friends see? | **A distance only**, and the exact position only while live location is on. Location is used only while the app is open. | location |
 | 6 | Ping and Message | **Ping** is one tap that sends "I'm nearby, want to meet?" as a push, limited per friend. **Message** opens WhatsApp or SMS for now; in-app chat comes later. | friends |
@@ -228,17 +240,17 @@ All are **Proposed**: each is a recommendation that waits for a decision.
 | 8 | Photo storage | **Firebase Storage**, in the same Firebase project as phone sign-in and push. Otherwise S3 or Cloudflare R2. | places, profile |
 | 9 | Deleted accounts and community content | **Delete their reviews and photos. Keep places they added, without their name.** | profile, places |
 | 10 | "My Plans & Visits" | **Hide it** until Phase 2, together with meetings, events and hangouts. | home |
-| 11 | Spelling of the name | **Catch U** everywhere users see it, as in the storyboard. The app, site and policy say CatchU today. | release |
+| 11 | Spelling of the name | **Decided: Catch U** everywhere users see it, as in the storyboard. Code, package names, the email address and the legal name CatchU India stay as they are. | release |
 
 ## Services and accounts
 | Service | Needed for | Status |
 |---|---|---|
-| Google Cloud OAuth clients (Android and web) | Google sign-in | Waiting for the web client ID |
-| Meta app in Live mode | Facebook sign-in for everyone | In Development mode: Facebook answers "App not active" |
-| Firebase project | Phone sign-in, push, photo storage (decisions 1 and 8) | Not created |
+| Google Cloud OAuth clients (Android and web) | Google sign-in | Web client ID set, on Render too (28 December 2026) |
+| Meta app in Live mode | Facebook sign-in for everyone | In Development mode: Facebook answers "App not active". New app secret on Render (28 December 2026) |
+| Firebase project | Phone sign-in, push, photo storage (decisions 1 and 8) | Not created. Phone sign-in in `prod` waits for it |
 | Google Maps Platform, with billing | Maps and nearby places | Not created |
-| SMS provider with DLT registration | Phone OTP, only if decision 1 goes the other way | Not needed yet |
-| Paid Render instance and database | A server that doesn't sleep, and backups | Free plan; free database expires 20 January 2027 |
+| SMS provider with DLT registration | Phone OTP | Not needed: Firebase sends the SMS (decision 1) |
+| Paid Render instance and database | A server that doesn't sleep, and backups | Free plan until you switch (decided 28 December 2026); the free database expires 20 January 2027 |
 | Terms of Service page | Login screen, user content | Not written |
 | Play Console | Release | In progress |
 
