@@ -6,6 +6,7 @@ import com.catchu.app.core.network.NetworkResult
 import com.catchu.app.core.network.model.AuthSession
 import com.catchu.app.core.network.model.RefreshTokenRequest
 import com.catchu.app.core.network.model.TokenPair
+import com.catchu.app.core.network.model.UpdateMeRequest
 import com.catchu.app.core.network.model.User
 import com.catchu.app.testing.InMemoryDataStore
 import com.catchu.app.testing.unusedApi
@@ -13,6 +14,7 @@ import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
@@ -32,7 +34,7 @@ class SessionRepositoryTest {
         repository.authState.test {
             assertEquals(AuthState.SignedOut, awaitItem())
 
-            val user = User("user-1", onboardingCompleted = false, identities = emptyList())
+            val user = User("user-1", displayName = "Asha", onboardingCompleted = false, identities = emptyList())
             repository.signIn(AuthSession(TokenPair("access", "refresh", 900), user, isNewUser = true))
             assertEquals(AuthState.SignedIn("user-1", onboardingCompleted = false), awaitItem())
             assertEquals(Session("user-1", "access", "refresh", onboardingCompleted = false), store.value)
@@ -46,25 +48,65 @@ class SessionRepositoryTest {
     }
 
     @Test
-    fun `finishing onboarding is kept with the session`() = runTest {
-        val store = InMemoryDataStore<Session?>(stored.copy(onboardingCompleted = false))
+    fun `an account without a name needs the name step`() = runTest {
+        val store = InMemoryDataStore<Session?>(null)
         val repository = DefaultSessionRepository(store, unusedApi())
+        val user = User("user-1", onboardingCompleted = false, identities = emptyList())
+
+        repository.signIn(AuthSession(TokenPair("access", "refresh", 900), user, isNewUser = true))
+
+        assertEquals(AuthState.SignedIn("user-1", onboardingCompleted = false, needsName = true), repository.state())
+    }
+
+    @Test
+    fun `saving the name tells the server, then ends the name step`() = runTest {
+        val store = InMemoryDataStore<Session?>(stored.copy(onboardingCompleted = false, needsName = true))
+        val api = MeApi { request ->
+            User("user-1", displayName = request.displayName, onboardingCompleted = false, identities = emptyList())
+        }
+
+        assertEquals(NetworkResult.Success(Unit), DefaultSessionRepository(store, api).saveName("Asha"))
+
+        assertEquals(listOf(UpdateMeRequest(displayName = "Asha")), api.sent)
+        assertEquals(stored.copy(onboardingCompleted = false, needsName = false), store.value)
+    }
+
+    @Test
+    fun `finishing onboarding tells the server, then is kept with the session`() = runTest {
+        val store = InMemoryDataStore<Session?>(stored.copy(onboardingCompleted = false))
+        val api = MeApi { User("user-1", displayName = "Asha", onboardingCompleted = true, identities = emptyList()) }
+        val repository = DefaultSessionRepository(store, api)
 
         repository.authState.test {
             assertEquals(AuthState.SignedIn("user-1", onboardingCompleted = false), awaitItem())
 
-            repository.completeOnboarding()
+            assertEquals(NetworkResult.Success(Unit), repository.completeOnboarding())
 
             assertEquals(AuthState.SignedIn("user-1", onboardingCompleted = true), awaitItem())
         }
+        assertEquals(listOf(UpdateMeRequest(onboardingCompleted = true)), api.sent)
         assertEquals(stored, store.value)
     }
 
     @Test
-    fun `finishing onboarding after signing out does not bring the session back`() = runTest {
-        val store = InMemoryDataStore<Session?>(null)
+    fun `a change the server did not take leaves the session as it was`() = runTest {
+        val store = InMemoryDataStore<Session?>(stored.copy(onboardingCompleted = false))
+        val failure = NetworkResult.NetworkError(IOException("offline"))
+        val api = object : CatchUApi by unusedApi() {
+            override suspend fun updateMe(request: UpdateMeRequest): NetworkResult<User> = failure
+        }
 
-        DefaultSessionRepository(store, unusedApi()).completeOnboarding()
+        assertEquals(failure, DefaultSessionRepository(store, api).completeOnboarding())
+
+        assertEquals(stored.copy(onboardingCompleted = false), store.value)
+    }
+
+    @Test
+    fun `an answer that comes after signing out does not bring the session back`() = runTest {
+        val store = InMemoryDataStore<Session?>(null)
+        val api = MeApi { User("user-1", displayName = "Asha", onboardingCompleted = true, identities = emptyList()) }
+
+        DefaultSessionRepository(store, api).completeOnboarding()
 
         assertNull(store.value)
     }
@@ -153,6 +195,18 @@ class SessionRepositoryTest {
         signingOut.cancelAndJoin()
 
         assertNull(store.value)
+    }
+
+    private suspend fun SessionRepository.state() = authState.first()
+
+    /** Answers PATCH /v1/me with [answer], and records what was sent. */
+    private class MeApi(private val answer: (UpdateMeRequest) -> User) : CatchUApi by unusedApi() {
+        val sent = mutableListOf<UpdateMeRequest>()
+
+        override suspend fun updateMe(request: UpdateMeRequest): NetworkResult<User> {
+            sent += request
+            return NetworkResult.Success(answer(request))
+        }
     }
 
     private class LogoutApi(private val onLogout: suspend (RefreshTokenRequest) -> NetworkResult<Unit>) :

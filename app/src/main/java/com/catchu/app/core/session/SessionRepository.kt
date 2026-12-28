@@ -5,6 +5,7 @@ import com.catchu.app.core.network.CatchUApi
 import com.catchu.app.core.network.NetworkResult
 import com.catchu.app.core.network.model.AuthSession
 import com.catchu.app.core.network.model.RefreshTokenRequest
+import com.catchu.app.core.network.model.UpdateMeRequest
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.NonCancellable
@@ -31,11 +32,17 @@ interface SessionRepository {
     suspend fun signIn(authSession: AuthSession)
 
     /**
-     * Remembers that the signed-in user finished onboarding, so the app opens at the main screens from
-     * now on. Only this device knows: the server has no endpoint for it yet, so after the next sign-in
-     * onboarding shows again. Does nothing when nobody is signed in.
+     * Saves the name the user chose, on the server and then in the session, which moves the app on to
+     * onboarding. On any failure nothing changes, and the user can try again.
      */
-    suspend fun completeOnboarding()
+    suspend fun saveName(name: String): NetworkResult<Unit>
+
+    /**
+     * Tells the server that the user finished onboarding, then remembers it, so the app opens at the
+     * main screens from now on, after the next sign-in too. On any failure nothing changes, and the user
+     * can try again.
+     */
+    suspend fun completeOnboarding(): NetworkResult<Unit>
 
     /** Always signs out on this device, even when the server cannot be reached. */
     suspend fun signOut()
@@ -56,7 +63,7 @@ class DefaultSessionRepository @Inject constructor(
             if (session == null) {
                 AuthState.SignedOut
             } else {
-                AuthState.SignedIn(session.userId, session.onboardingCompleted)
+                AuthState.SignedIn(session.userId, session.onboardingCompleted, session.needsName)
             }
         }
         // A token refresh changes the session, but not who is signed in.
@@ -68,14 +75,37 @@ class DefaultSessionRepository @Inject constructor(
                 userId = authSession.user.id,
                 accessToken = authSession.tokens.accessToken,
                 refreshToken = authSession.tokens.refreshToken,
-                onboardingCompleted = authSession.user.onboardingCompleted
+                onboardingCompleted = authSession.user.onboardingCompleted,
+                needsName = authSession.user.displayName == null
             )
         }
     }
 
-    override suspend fun completeOnboarding() {
-        sessionStore.updateData { it?.copy(onboardingCompleted = true) }
-    }
+    override suspend fun saveName(name: String): NetworkResult<Unit> = updateMe(UpdateMeRequest(displayName = name))
+
+    override suspend fun completeOnboarding(): NetworkResult<Unit> =
+        updateMe(UpdateMeRequest(onboardingCompleted = true))
+
+    /** Sends the change, then brings the session in line with the account the server returns. */
+    private suspend fun updateMe(request: UpdateMeRequest): NetworkResult<Unit> =
+        when (val result = api.updateMe(request)) {
+            is NetworkResult.Success -> {
+                val user = result.data
+                sessionStore.updateData { session ->
+                    // Not if the user signed out, or someone else signed in, in the meantime.
+                    if (session?.userId != user.id) {
+                        session
+                    } else {
+                        session.copy(
+                            onboardingCompleted = user.onboardingCompleted,
+                            needsName = user.displayName == null
+                        )
+                    }
+                }
+                NetworkResult.Success(Unit)
+            }
+            is NetworkResult.Failure -> result
+        }
 
     override suspend fun signOut() {
         val session = sessionStore.data.first() ?: return

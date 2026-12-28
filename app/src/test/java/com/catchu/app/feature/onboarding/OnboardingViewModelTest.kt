@@ -3,6 +3,11 @@ package com.catchu.app.feature.onboarding
 import androidx.datastore.core.DataStore
 import com.catchu.app.R
 import com.catchu.app.core.common.ui.UiText
+import com.catchu.app.core.network.CatchUApi
+import com.catchu.app.core.network.NetworkResult
+import com.catchu.app.core.network.model.IdentityProvider
+import com.catchu.app.core.network.model.UpdateMeRequest
+import com.catchu.app.core.network.model.User
 import com.catchu.app.core.session.DefaultSessionRepository
 import com.catchu.app.core.session.Session
 import com.catchu.app.testing.InMemoryDataStore
@@ -27,7 +32,17 @@ class OnboardingViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val store = CountingStore(Session("user-1", "access", "refresh", onboardingCompleted = false))
-    private val viewModel = OnboardingViewModel(DefaultSessionRepository(store, unusedApi()))
+    private val sent = mutableListOf<UpdateMeRequest>()
+    private var answer: NetworkResult<User> = NetworkResult.Success(
+        User("user-1", displayName = "Asha", onboardingCompleted = true, identities = listOf(IdentityProvider.PHONE))
+    )
+    private val api = object : CatchUApi by unusedApi() {
+        override suspend fun updateMe(request: UpdateMeRequest): NetworkResult<User> {
+            sent += request
+            return answer
+        }
+    }
+    private val viewModel = OnboardingViewModel(DefaultSessionRepository(store, api))
 
     @Test
     fun `starts at Available, with an evening ready for Custom`() {
@@ -62,12 +77,13 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `finishing saves that onboarding is done and stays busy until the app moves on`() = runTest {
+    fun `finishing tells the server, saves it and stays busy until the app moves on`() = runTest {
         viewModel.onFinish()
         assertTrue(viewModel.uiState.value.finishing)
 
         advanceUntilIdle()
 
+        assertEquals(listOf(UpdateMeRequest(onboardingCompleted = true)), sent)
         assertEquals(true, store.value?.onboardingCompleted)
         assertTrue(viewModel.uiState.value.finishing)
         assertNull(viewModel.uiState.value.error)
@@ -79,7 +95,30 @@ class OnboardingViewModelTest {
         viewModel.onFinish()
         advanceUntilIdle()
 
+        assertEquals(1, sent.size)
         assertEquals(1, store.updates)
+    }
+
+    @Test
+    fun `offline shows an error and changes nothing, so the user can try again`() = runTest {
+        answer = NetworkResult.NetworkError(IOException("offline"))
+        viewModel.onFinish()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.finishing)
+        assertEquals(UiText.Resource(R.string.onboarding_offline), viewModel.uiState.value.error)
+        assertEquals(false, store.value?.onboardingCompleted)
+        assertEquals(0, store.updates)
+    }
+
+    @Test
+    fun `a server that refuses shows an error`() = runTest {
+        answer = NetworkResult.HttpError(400, problem = null)
+        viewModel.onFinish()
+        advanceUntilIdle()
+
+        assertEquals(UiText.Resource(R.string.onboarding_finish_error), viewModel.uiState.value.error)
+        assertEquals(false, store.value?.onboardingCompleted)
     }
 
     @Test

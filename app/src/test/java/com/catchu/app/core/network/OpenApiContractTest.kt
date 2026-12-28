@@ -169,9 +169,11 @@ class OpenApiContractTest {
         val ref = property["\$ref"]?.toString()?.substringAfterLast('/')
         return when {
             expected != actual -> "$path: spec type is $expected, Kotlin type is $actual"
-            enumValues != null -> "$path: spec allows $enumValues, Kotlin has ${type.elementNames.toList()}".takeIf {
-                enumValues.toSet() != type.elementNames.toSet() - NotificationType.UNKNOWN.name
-            }
+            // A boolean that allows only true (UpdateMeRequest.onboardingCompleted) is still a Boolean in Kotlin.
+            enumValues != null && actual != "boolean" ->
+                "$path: spec allows $enumValues, Kotlin has ${type.elementNames.toList()}".takeIf {
+                    enumValues.toSet() != type.elementNames.toSet() - NotificationType.UNKNOWN.name
+                }
             actual == "object" -> "$path: spec type is $ref, Kotlin type is $typeName".takeIf { ref != typeName }
             actual == "array" -> compareType("$path[]", schema.map("items"), type.elementDescriptors.first())
             else -> null

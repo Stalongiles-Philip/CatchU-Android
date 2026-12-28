@@ -17,12 +17,22 @@ class StartDestinationTest {
         assertEquals(StartDestination.Main, resolve(AuthState.SignedIn("user-1", onboardingCompleted = true)))
     }
 
+    @Test
+    fun `an account without a name opens at the name step`() = runTest {
+        assertEquals(
+            StartDestination.Name,
+            resolve(AuthState.SignedIn("user-1", onboardingCompleted = false, needsName = true))
+        )
+    }
+
     private suspend fun resolve(state: AuthState) = SessionStartDestinationResolver(FixedSession(state)).resolve()
 
     private class FixedSession(state: AuthState) : SessionRepository {
         override val authState: Flow<AuthState> = flowOf(state)
 
         override suspend fun signIn(authSession: AuthSession) = error("not used")
+
+        override suspend fun saveName(name: String) = error("not used")
 
         override suspend fun completeOnboarding() = error("not used")
 

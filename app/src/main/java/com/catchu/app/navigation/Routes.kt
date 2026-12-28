@@ -18,6 +18,9 @@ import kotlinx.serialization.Serializable
 /** [phoneNumber] is E.164; another code may be asked for after [resendAfterSeconds]. */
 @Serializable data class OtpRoute(val phoneNumber: String, val resendAfterSeconds: Int)
 
+/** The name step, for accounts without a name. Outside the onboarding graph: Back from it leaves the app. */
+@Serializable data object NameRoute
+
 @Serializable data object OnboardingGraph
 
 @Serializable data object ContactSyncRoute

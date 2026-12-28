@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.catchu.app.R
 import com.catchu.app.core.common.ui.UiText
+import com.catchu.app.core.network.NetworkResult
 import com.catchu.app.core.session.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -57,20 +58,24 @@ class OnboardingViewModel @Inject constructor(private val sessionRepository: Ses
     }
 
     /**
-     * Step 8: marks onboarding as finished. The app then opens the main screens by itself, so on success
+     * Step 8: tells the server that onboarding is finished, so it does not show again after the next
+     * sign-in. The app then opens the main screens by itself, so on success
      * [OnboardingUiState.finishing] stays true until this screen goes away.
      */
     fun onFinish() {
         if (_uiState.value.finishing) return
         _uiState.update { it.copy(finishing = true, error = null) }
         viewModelScope.launch {
-            try {
-                sessionRepository.completeOnboarding()
-            } catch (_: IOException) {
-                _uiState.update {
-                    it.copy(finishing = false, error = UiText.Resource(R.string.onboarding_finish_error))
+            val error = try {
+                when (sessionRepository.completeOnboarding()) {
+                    is NetworkResult.Success -> null
+                    is NetworkResult.NetworkError -> R.string.onboarding_offline
+                    is NetworkResult.HttpError, is NetworkResult.UnexpectedError -> R.string.onboarding_finish_error
                 }
+            } catch (_: IOException) {
+                R.string.onboarding_finish_error
             }
+            if (error != null) _uiState.update { it.copy(finishing = false, error = UiText.Resource(error)) }
         }
     }
 }

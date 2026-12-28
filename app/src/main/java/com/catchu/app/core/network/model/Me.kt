@@ -25,9 +25,14 @@ enum class IdentityProvider { PHONE, GOOGLE, FACEBOOK }
 @Serializable
 enum class SocialProvider { GOOGLE, FACEBOOK }
 
-/** Null fields are not sent, which leaves them unchanged. */
+/** Null fields are not sent, which leaves them unchanged. [onboardingCompleted] can only be set to true. */
 @Serializable
-data class UpdateMeRequest(val displayName: String? = null, val cityId: String? = null, val avatarKey: String? = null)
+data class UpdateMeRequest(
+    val displayName: String? = null,
+    val cityId: String? = null,
+    val avatarKey: String? = null,
+    val onboardingCompleted: Boolean? = null
+)
 
 @Serializable
 enum class AvatarContentType {

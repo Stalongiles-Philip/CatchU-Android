@@ -22,6 +22,7 @@ import com.catchu.app.feature.onboarding.AllSetScreen
 import com.catchu.app.feature.onboarding.AvailabilityScreen
 import com.catchu.app.feature.onboarding.ContactSyncScreen
 import com.catchu.app.feature.onboarding.LocationAccessScreen
+import com.catchu.app.feature.onboarding.NameScreen
 import com.catchu.app.feature.onboarding.OnboardingViewModel
 import com.catchu.app.feature.profile.DeleteAccountScreen
 import com.catchu.app.feature.profile.ProfileScreen
@@ -29,7 +30,7 @@ import com.catchu.app.feature.splash.SplashScreen
 import com.catchu.app.feature.splash.StartDestination
 
 /**
- * The whole navigation graph: Splash, then Auth -> Onboarding -> Main.
+ * The whole navigation graph: Splash, then Auth -> Name (only for accounts without a name) -> Onboarding -> Main.
  *
  * Screens never see the NavController. They expose callbacks such as `onDone`, and this file decides
  * where each callback leads and which back stack entries to clear. Signing in and out, and finishing
@@ -48,6 +49,8 @@ fun CatchUNavHost(navController: NavHostController, onSignOut: () -> Unit, modif
             )
         }
         authGraph(navController)
+        // Saving the name changes the session, and CatchUApp then moves on to onboarding.
+        composable<NameRoute> { NameScreen() }
         onboardingGraph(navController)
         mainGraph(navController, onSignOut)
     }
@@ -133,6 +136,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController, onSignOu
 
 private fun StartDestination.toGraphRoute(): Any = when (this) {
     StartDestination.Auth -> AuthGraph
+    StartDestination.Name -> NameRoute
     StartDestination.Onboarding -> OnboardingGraph
     StartDestination.Main -> MainGraph
 }

@@ -19,7 +19,7 @@ import com.catchu.app.core.network.model.UpdateMeRequest
 import com.catchu.app.core.network.model.User
 import java.time.Duration
 
-private const val MAX_NAME_LENGTH = 50
+private const val MAX_NAME_LENGTH = 25
 private const val MAX_AVATAR_BYTES = 5L * 1024 * 1024
 private const val MIN_CITY_QUERY_LENGTH = 2
 private const val MAX_CITY_RESULTS = 20
@@ -29,11 +29,10 @@ private val UPLOAD_URL_LIFETIME = Duration.ofMinutes(10)
 internal class FakeMeApi(private val backend: FakeBackend) : MeApi {
     override suspend fun getMe(): NetworkResult<User> = backend.respond { backend.state.me }
 
+    /** As on the real server: onboarding finishes when the app says so, with a name and without a city. */
     override suspend fun updateMe(request: UpdateMeRequest): NetworkResult<User> = backend.respond {
-        val name = request.displayName?.trim()
-        if (name != null && name.length !in 1..MAX_NAME_LENGTH) {
-            failValidation("displayName", "must be 1 to $MAX_NAME_LENGTH characters")
-        }
+        val name = request.displayName?.let(::validName)
+        if (request.onboardingCompleted == false) failValidation("onboardingCompleted", "can only be set to true")
         val city = request.cityId?.let { id ->
             SeedData.cities.find { it.id == id } ?: failValidation("cityId", "is not a known city")
         }
@@ -43,7 +42,10 @@ internal class FakeMeApi(private val backend: FakeBackend) : MeApi {
             city = city ?: me.city,
             avatarUrl = request.avatarKey?.let { "$STORAGE_URL/$it" } ?: me.avatarUrl
         )
-        updated.copy(onboardingCompleted = updated.displayName != null && updated.city != null)
+        if (request.onboardingCompleted == true && updated.displayName == null) {
+            failValidation("displayName", "is needed to finish onboarding")
+        }
+        updated.copy(onboardingCompleted = me.onboardingCompleted || request.onboardingCompleted == true)
             .also { backend.state.me = it }
     }
 
@@ -84,6 +86,15 @@ internal class FakeMeApi(private val backend: FakeBackend) : MeApi {
         val removed = backend.state.devicesByToken.values.removeAll { it.id == deviceId }
         if (!removed) failNotFound("Device")
     }
+}
+
+/** 1 to 25 code points without the spaces around it, on one line. */
+private fun validName(displayName: String): String {
+    val name = displayName.trim()
+    if (name.codePointCount(0, name.length) !in 1..MAX_NAME_LENGTH || name.any(Char::isISOControl)) {
+        failValidation("displayName", "must be 1 to $MAX_NAME_LENGTH characters on one line")
+    }
+    return name
 }
 
 internal class FakeCitiesApi(private val backend: FakeBackend) : CitiesApi {

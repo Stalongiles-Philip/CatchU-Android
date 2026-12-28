@@ -48,16 +48,31 @@ class FakeCatchUApiTest {
     }
 
     @Test
-    fun `a new number signs up and completes onboarding`() = runTest {
+    fun `a new number signs up, picks a name and finishes onboarding without a city`() = runTest {
         val session = signIn("+14155550123")
         assertTrue(session.isNewUser)
         assertFalse(session.user.onboardingCompleted)
+        assertNull(session.user.displayName)
         assertEquals(emptyList<Any>(), api.getFriends(FriendScope.CITY).success().items)
 
-        assertFalse(api.updateMe(UpdateMeRequest(displayName = "Asha")).success().onboardingCompleted)
+        val noName = api.updateMe(UpdateMeRequest(onboardingCompleted = true))
+        assertEquals(ProblemCode.VALIDATION_FAILED, noName.problemCode())
+        assertEquals(
+            ProblemCode.VALIDATION_FAILED,
+            api.updateMe(UpdateMeRequest(displayName = "x".repeat(26))).problemCode()
+        )
+        assertFalse(api.updateMe(UpdateMeRequest(displayName = " Asha ")).success().onboardingCompleted)
+        val done = api.updateMe(UpdateMeRequest(onboardingCompleted = true)).success()
+        assertTrue(done.onboardingCompleted)
+        assertEquals("Asha", done.displayName)
+        assertNull(done.city)
+        assertEquals(
+            ProblemCode.VALIDATION_FAILED,
+            api.updateMe(UpdateMeRequest(onboardingCompleted = false)).problemCode()
+        )
+
         val city = api.searchCities("chen").success().items.single()
         assertTrue(api.updateMe(UpdateMeRequest(cityId = city.id)).success().onboardingCompleted)
-
         assertEquals(
             listOf("Lakshmi Krishnan"),
             api.getFriends(FriendScope.CITY).success().items.map {

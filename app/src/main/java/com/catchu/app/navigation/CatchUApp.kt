@@ -85,9 +85,14 @@ private fun CatchUNavigationBar(currentDestination: NavDestination?, onNavigate:
 /** Where to go if the screen on display does not fit the session, or null to stay. Splash routes itself. */
 private fun AuthState.redirectFrom(current: NavDestination?): StartDestination? {
     val isMisplaced = when (this) {
-        AuthState.SignedOut -> current.isInGraph(OnboardingGraph::class) || current.isInGraph(MainGraph::class)
+        AuthState.SignedOut ->
+            current.isInGraph(NameRoute::class) ||
+                current.isInGraph(OnboardingGraph::class) ||
+                current.isInGraph(MainGraph::class)
         is AuthState.SignedIn ->
-            current.isInGraph(AuthGraph::class) || (onboardingCompleted && current.isInGraph(OnboardingGraph::class))
+            current.isInGraph(AuthGraph::class) ||
+                (!needsName && current.isInGraph(NameRoute::class)) ||
+                ((needsName || onboardingCompleted) && current.isInGraph(OnboardingGraph::class))
     }
     return if (isMisplaced) toStartDestination() else null
 }

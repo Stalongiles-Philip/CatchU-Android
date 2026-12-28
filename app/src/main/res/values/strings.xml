@@ -70,6 +70,15 @@
     <string name="auth_otp_demo_hint" translatable="false"></string>
 
     <string name="onboarding_not_now">Not Now</string>
+    <string name="onboarding_offline">You\'re offline. Check your connection and try again.</string>
+    <string name="onboarding_name_heading">What\'s your name?</string>
+    <string name="onboarding_name_description">This is how your friends see you on CatchU.</string>
+    <string name="onboarding_name_label">Your name</string>
+    <!-- %1$d is how many characters the name has, %2$d the most it can have. -->
+    <string name="onboarding_name_count">%1$d/%2$d</string>
+    <string name="onboarding_name_continue">Continue</string>
+    <string name="onboarding_name_invalid">Use up to 25 characters, on one line.</string>
+    <string name="onboarding_name_error">Couldn\'t save your name. Please try again.</string>
     <string name="onboarding_contacts_heading">Sync Your Contacts</string>
     <string name="onboarding_contacts_description">Find your contacts on CatchU, see who\'s nearby, and stay connected.</string>
     <string name="onboarding_contacts_discover">Discover contacts using CatchU</string>
